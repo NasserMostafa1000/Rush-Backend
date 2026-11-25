@@ -1,0 +1,135 @@
+<?php
+
+namespace Tests\Feature\Driver;
+
+use App\Data\Models\User;
+use App\Data\Models\UserRole;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class DriverWalletTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function completeApprovedOnlineDriver(string $phone = '971508888201'): User
+    {
+        $this->postJson('/api/v1/auth/register', [
+            'login_provider_name' => 'phone',
+            'phone' => $phone,
+            'user_type' => 'driver',
+            'name' => 'WalletCaptain',
+        ])->assertCreated();
+
+        $driver = User::query()->where('phone', $phone)->firstOrFail();
+        Sanctum::actingAs($driver);
+
+        $this->patchJson('/api/v1/driver/profile', [
+            'national_id_number' => '784-1990-'.substr($phone, -7).'-1',
+            'emergency_contact_name' => 'Sara',
+            'emergency_contact_phone' => '971509999201',
+        ])->assertOk();
+
+        $this->post('/api/v1/driver/documents', [
+            'national_id_front' => UploadedFile::fake()->create('a.jpg', 40, 'image/jpeg'),
+            'national_id_back' => UploadedFile::fake()->create('b.jpg', 40, 'image/jpeg'),
+            'personal_photo' => UploadedFile::fake()->create('c.jpg', 40, 'image/jpeg'),
+            'driving_license_front' => UploadedFile::fake()->create('d.jpg', 40, 'image/jpeg'),
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        $this->post('/api/v1/driver/vehicle', [
+            'transportation' => 'motorcycle',
+            'model' => 'Boxer 150',
+            'color' => 'Black',
+            'plate_number' => 'W-'.substr($phone, -5),
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        $this->postJson('/api/v1/driver/submit')->assertOk();
+
+        $admin = User::factory()->create(['user_role_id' => UserRole::ADMIN]);
+        Sanctum::actingAs($admin);
+        $this->postJson('/api/v1/admin/drivers/'.$driver->public_id.'/verify', ['status' => 'approved'])->assertOk();
+        $this->putJson('/api/v1/admin/driver-earnings', ['earnings_per_delivery' => 10])->assertOk();
+
+        Sanctum::actingAs($driver);
+        $this->patchJson('/api/v1/driver/online', [
+            'is_online' => true,
+            'latitude' => 25.1,
+            'longitude' => 55.2,
+        ])->assertOk();
+
+        return $driver->fresh();
+    }
+
+    public function test_delivery_credits_wallet_and_cod_pending_then_payout(): void
+    {
+        $driver = $this->completeApprovedOnlineDriver();
+        $customer = User::factory()->create(['user_role_id' => UserRole::PERSONAL]);
+        Sanctum::actingAs($customer);
+
+        $orderId = $this->postJson('/api/v1/orders', [
+            'service' => 'send a package',
+            'payment_method' => 'cash',
+            'payer' => 'sender',
+            'subtotal' => 25,
+            'tip_amount' => 2,
+            'details' => [[
+                'transportation' => 'motorcycle',
+                'delivery_preference' => 'call_on_arrival',
+                'delivery_speed' => 'standard',
+                'minutes' => 40,
+                'pickup_latitude' => 25.1,
+                'pickup_longitude' => 55.2,
+                'dropoff_latitude' => 25.11,
+                'dropoff_longitude' => 55.21,
+                'pickup_address' => 'A',
+                'dropoff_address' => 'B',
+                'sender_name' => 'A',
+                'sender_phone' => '971501111111',
+                'receiver_name' => 'B',
+                'receiver_phone' => '971502222222',
+                'inside_the_package' => 'box',
+            ]],
+        ])->assertCreated()->json('order.id');
+
+        Sanctum::actingAs($driver);
+        $this->postJson("/api/v1/driver/orders/{$orderId}/accept")->assertOk();
+        $this->postJson("/api/v1/driver/orders/{$orderId}/picked-up")->assertOk();
+        $this->postJson("/api/v1/driver/orders/{$orderId}/delivered")->assertOk();
+
+        $this->getJson('/api/v1/driver/wallet')
+            ->assertOk()
+            ->assertJsonPath('wallet.balance', '12.00') // 10 earning + 2 tip
+            ->assertJsonPath('wallet.available', '12.00');
+
+        $this->getJson('/api/v1/driver/cod')
+            ->assertOk()
+            ->assertJsonPath('cod.pending_orders', 1)
+            ->assertJsonPath('cod.pending_amount', '27.00');
+
+        $payoutId = $this->postJson('/api/v1/driver/wallet/payouts', [
+            'amount' => 5,
+            'method' => 'bank',
+        ])->assertCreated()->json('payout.id');
+
+        $admin = User::factory()->create(['user_role_id' => UserRole::ADMIN]);
+        Sanctum::actingAs($admin);
+        $this->patchJson('/api/v1/admin/payouts/'.$payoutId, [
+            'status' => 'paid',
+        ])->assertOk()->assertJsonPath('payout.status', 'paid');
+
+        $this->postJson("/api/v1/admin/orders/{$orderId}/settle-cod")->assertOk()
+            ->assertJsonPath('order.cash_settlement_status', 'settled');
+
+        Sanctum::actingAs($customer);
+        $this->getJson("/api/v1/orders/{$orderId}/receipt")
+            ->assertOk()
+            ->assertJsonPath('receipt.order_id', $orderId);
+
+        Sanctum::actingAs($customer);
+        $this->postJson('/api/v1/auth/terms/accept')
+            ->assertOk()
+            ->assertJsonPath('user.terms_accepted_at', fn ($v) => is_string($v) && $v !== '');
+    }
+}

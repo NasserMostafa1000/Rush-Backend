@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Business\Services;
+
+use App\Business\Exceptions\ApiException;
+use App\Data\Models\DeliveryPreference;
+use App\Data\Models\DeliverySpeed;
+use App\Data\Models\Service;
+use App\Data\Models\ServiceTransportation;
+
+class CatalogService
+{
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function services(): array
+    {
+        return Service::query()
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Service $s) => $this->presentService($s))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function deliveryPreferences(): array
+    {
+        return DeliveryPreference::query()
+            ->orderBy('id')
+            ->get()
+            ->map(fn (DeliveryPreference $p) => [
+                'id' => (int) $p->id,
+                'code' => $p->code,
+                'label' => $p->label,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function deliverySpeeds(): array
+    {
+        return DeliverySpeed::query()
+            ->orderBy('id')
+            ->get()
+            ->map(fn (DeliverySpeed $s) => [
+                'id' => (int) $s->id,
+                'code' => $s->code,
+                'label' => $s->label,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function transportations(): array
+    {
+        return ServiceTransportation::query()
+            ->orderBy('id')
+            ->get()
+            ->map(fn (ServiceTransportation $t) => [
+                'id' => (int) $t->id,
+                'code' => $t->code,
+                'label' => $t->label,
+                'surcharge_price' => $t->surcharge_price !== null
+                    ? (string) $t->surcharge_price
+                    : '0.00',
+                'currency' => strtoupper((string) config('services.stripe.currency', 'aed')),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array{standard_price?: mixed, rushing_time_price?: mixed, service_name?: mixed}  $data
+     * @return array<string, mixed>
+     */
+    public function updateService(int $id, array $data): array
+    {
+        $service = Service::query()->find($id);
+        if (! $service) {
+            throw ApiException::make('not_found', 'Service not found.', 404);
+        }
+
+        $updates = [];
+        if (array_key_exists('standard_price', $data) && $data['standard_price'] !== null) {
+            $updates['standard_price'] = round((float) $data['standard_price'], 2);
+        }
+        if (array_key_exists('rushing_time_price', $data) && $data['rushing_time_price'] !== null) {
+            $updates['rushing_time_price'] = round((float) $data['rushing_time_price'], 2);
+        }
+        if (array_key_exists('service_name', $data) && is_string($data['service_name']) && $data['service_name'] !== '') {
+            $updates['service_name'] = $data['service_name'];
+        }
+
+        if ($updates === []) {
+            throw ApiException::make('nothing_to_update', 'Provide at least one field to update.', 422);
+        }
+
+        $service->fill($updates)->save();
+
+        return $this->presentService($service->fresh());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function presentService(Service $s): array
+    {
+        return [
+            'id' => (int) $s->id,
+            'code' => match ((int) $s->id) {
+                Service::SEND_A_PACKAGE => 'send_package',
+                Service::RECEIVE_A_PACKAGE => 'receive_package',
+                Service::PERSONAL_SHOPPING => 'personal_shopping',
+                Service::REQUEST_DELIVERY => 'request_delivery',
+                default => 'service_'.$s->id,
+            },
+            'name' => $s->service_name,
+            'standard_price' => $s->standard_price !== null ? (string) $s->standard_price : null,
+            'rushing_time_price' => $s->rushing_time_price !== null ? (string) $s->rushing_time_price : null,
+            'currency' => strtoupper((string) config('services.stripe.currency', 'aed')),
+        ];
+    }
+}

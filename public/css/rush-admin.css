@@ -1,0 +1,268 @@
+/* Rush Admin — Figma brand (olive primary #6B9608) */
+
+:root {
+    --rush-primary: #6b9608;
+    --rush-primary-dark: #4f7005;
+    --rush-primary-deep: #245501;
+    --rush-primary-soft: #f1f6e3;
+    --rush-primary-tint: #e2edc4;
+    --rush-bg: #fafbf7;
+    --rush-secondary: #f59e0b;
+    --rush-dark-bg: #0e120a;
+    --rush-dark-surface: #161b10;
+    --rush-dark-text: #ffffff;
+    --rush-dark-muted: #e4e4e7;
+}
+
+.fi-btn-primary,
+button.fi-btn.fi-color-primary {
+    --c-400: 132, 204, 22;
+    --c-500: 107, 150, 8;
+    --c-600: 79, 112, 5;
+}
+
+.fi-fo-field-wrp-label .fi-icon {
+    color: var(--rush-primary) !important;
+}
+
+/* ── Light mode brand surfaces ─────────────────────────────────────────── */
+
+html:not(.dark) .fi-body,
+html:not(.dark) .fi-simple-layout,
+html:not(.dark) .fi-main,
+html:not(.dark) .fi-main-ctn {
+    background-color: var(--rush-bg) !important;
+}
+
+html:not(.dark) .fi-sidebar {
+    background: linear-gradient(180deg, #ffffff 0%, var(--rush-primary-soft) 100%) !important;
+}
+
+html:not(.dark) .fi-topbar {
+    background-color: rgba(255, 255, 255, 0.92) !important;
+    border-bottom: 1px solid var(--rush-primary-tint) !important;
+}
+
+html:not(.dark) .fi-sidebar-item-button:hover,
+html:not(.dark) .fi-sidebar-item-button[aria-current="page"] {
+    background-color: var(--rush-primary-tint) !important;
+}
+
+html:not(.dark) .fi-sidebar-item-button[aria-current="page"] .fi-sidebar-item-label,
+html:not(.dark) .fi-sidebar-item-button[aria-current="page"] .fi-sidebar-item-icon {
+    color: var(--rush-primary-deep) !important;
+}
+
+html:not(.dark) .fi-header-heading {
+    color: var(--rush-primary-deep) !important;
+}
+
+html:not(.dark) .fi-wi-stats-overview-stat {
+    border-color: var(--rush-primary-tint) !important;
+}
+
+/* ── Tables: clear row separators + aligned layout ─────────────────────── */
+
+.fi-ta-ctn {
+    overflow: hidden;
+}
+
+.fi-ta-table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    width: 100%;
+}
+
+.fi-ta-header-cell {
+    font-weight: 600 !important;
+    white-space: nowrap;
+    vertical-align: middle !important;
+    padding-top: 0.85rem !important;
+    padding-bottom: 0.85rem !important;
+    border-bottom: 2px solid var(--rush-primary-tint) !important;
+    border-inline-end: 1px solid var(--rush-primary-tint) !important;
+    background-color: var(--rush-primary-soft) !important;
+}
+
+.fi-ta-header-cell:last-child,
+.fi-ta-cell:last-child {
+    border-inline-end: none !important;
+}
+
+.fi-ta-cell {
+    vertical-align: middle !important;
+    padding-top: 0.75rem !important;
+    padding-bottom: 0.75rem !important;
+    border-bottom: 1px solid #e5e7eb !important;
+    border-inline-end: 1px solid #e5e7eb !important;
+}
+
+.fi-ta-row:last-child .fi-ta-cell {
+    border-bottom: none !important;
+}
+
+.fi-ta-row:hover .fi-ta-cell {
+    background-color: rgba(107, 150, 8, 0.06) !important;
+}
+
+.fi-ta-row:nth-child(even) .fi-ta-cell {
+    background-color: rgba(241, 246, 227, 0.45);
+}
+
+.fi-ta-text,
+.fi-ta-text-item-label {
+    line-height: 1.45;
+}
+
+.fi-ta-col-toggle,
+.fi-ta-actions {
+    white-space: nowrap;
+}
+
+.fi-ta-actions-header-cell,
+th.fi-ta-header-cell:has(+ .fi-ta-actions),
+.fi-ta-header-cell.fi-ta-actions-header-cell {
+    font-weight: 600 !important;
+    text-align: center !important;
+}
+
+.fi-ta-actions {
+    gap: 0.4rem;
+}
+
+.fi-ta-actions .fi-btn {
+    font-size: 0.8125rem;
+}
+
+/* ── Dark mode: keep data readable (white / light text everywhere) ─────── */
+
+.dark .fi-body,
+.dark .fi-simple-layout,
+.dark .fi-main,
+.dark .fi-main-ctn,
+.dark .fi-page,
+.dark .fi-section-content-ctn {
+    background-color: var(--rush-dark-bg) !important;
+    color: var(--rush-dark-text) !important;
+}
+
+.dark .fi-sidebar {
+    background: linear-gradient(180deg, #12170e 0%, var(--rush-dark-surface) 100%) !important;
+    color: var(--rush-dark-text) !important;
+}
+
+.dark .fi-topbar {
+    background-color: rgba(22, 27, 16, 0.95) !important;
+    border-bottom: 1px solid rgba(107, 150, 8, 0.35) !important;
+    color: var(--rush-dark-text) !important;
+}
+
+.dark .fi-header-heading,
+.dark .fi-section-header-heading,
+.dark .fi-ta-header-cell,
+.dark .fi-ta-text,
+.dark .fi-ta-text-item-label,
+.dark .fi-ta-empty-state-heading,
+.dark .fi-ta-empty-state-description,
+.dark .fi-fo-field-wrp-label label,
+.dark .fi-fo-field-wrp-hint,
+.dark .fi-fo-placeholder,
+.dark .fi-wi-stats-overview-stat-value,
+.dark .fi-wi-stats-overview-stat-label,
+.dark .fi-wi-stats-overview-stat-description,
+.dark .fi-wi-chart-widget .fi-wi-chart-widget-heading,
+.dark .fi-sidebar-item-label,
+.dark .fi-sidebar-group-label,
+.dark .fi-sidebar-item-button,
+.dark .fi-topbar-item-label,
+.dark .fi-breadcrumbs,
+.dark .fi-breadcrumbs-item,
+.dark .fi-modal-heading,
+.dark .fi-modal-description,
+.dark .fi-in-entry-wrp-label,
+.dark .fi-in-text,
+.dark .fi-badge,
+.dark .fi-pagination-overview,
+.dark .fi-pagination-items,
+.dark input,
+.dark textarea,
+.dark select,
+.dark .fi-input,
+.dark .fi-select-input,
+.dark .fi-ta-record,
+.dark .fi-ta-cell,
+.dark .fi-dropdown-list-item-label,
+.dark .fi-global-search-result-title,
+.dark .fi-global-search-result-details {
+    color: var(--rush-dark-text) !important;
+}
+
+.dark .fi-ta-text-item-description,
+.dark .fi-fo-field-wrp-hint,
+.dark .fi-wi-stats-overview-stat-description,
+.dark .text-gray-400,
+.dark .text-gray-500,
+.dark .text-gray-600,
+.dark .text-gray-700,
+.dark .dark\:text-gray-400,
+.dark .dark\:text-gray-500 {
+    color: var(--rush-dark-muted) !important;
+}
+
+.dark .fi-sidebar-item-button:hover,
+.dark .fi-sidebar-item-button[aria-current="page"] {
+    background-color: rgba(107, 150, 8, 0.25) !important;
+}
+
+.dark .fi-sidebar-item-button[aria-current="page"] .fi-sidebar-item-label,
+.dark .fi-sidebar-item-button[aria-current="page"] .fi-sidebar-item-icon {
+    color: #c8e06a !important;
+}
+
+.dark .fi-section,
+.dark .fi-wi-stats-overview-stat,
+.dark .fi-ta-ctn,
+.dark .fi-fo-wizard-header,
+.dark .fi-modal-window {
+    background-color: var(--rush-dark-surface) !important;
+    border-color: rgba(107, 150, 8, 0.25) !important;
+    color: var(--rush-dark-text) !important;
+}
+
+.dark .fi-ta-header-cell {
+    background-color: rgba(107, 150, 8, 0.18) !important;
+    border-bottom: 2px solid rgba(107, 150, 8, 0.45) !important;
+    border-inline-end: 1px solid rgba(107, 150, 8, 0.35) !important;
+    color: var(--rush-dark-text) !important;
+}
+
+.dark .fi-ta-cell {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-inline-end: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+.dark .fi-ta-row:nth-child(even) .fi-ta-cell {
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+.dark .fi-ta-row:hover .fi-ta-cell {
+    background-color: rgba(107, 150, 8, 0.12) !important;
+}
+
+.dark input.fi-input,
+.dark textarea.fi-input,
+.dark .fi-select-input,
+.dark .fi-input-wrp {
+    background-color: #0e120a !important;
+    color: var(--rush-dark-text) !important;
+    border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+.dark .fi-input::placeholder,
+.dark textarea::placeholder {
+    color: #a1a1aa !important;
+}
+
+.dark .fi-fo-field-wrp-label .fi-icon {
+    color: #84cc16 !important;
+}
