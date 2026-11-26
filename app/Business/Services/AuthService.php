@@ -55,8 +55,14 @@ class AuthService
 
         $user = $this->factory->make($loginProviderName)->register($request);
 
-        // New store/company accounts must provide a license. Existing accounts re-registering just get a token.
-        if ($user->wasRecentlyCreated && $userType === 'store' && blank($licensePath)) {
+        // New store/company accounts may be required to upload a license (config-gated).
+        // Customer mobile currently registers stores via JSON without a file, so default is off.
+        if (
+            $user->wasRecentlyCreated
+            && $userType === 'store'
+            && blank($licensePath)
+            && config('rush.auth.store_license_required')
+        ) {
             $user->delete();
             throw ApiException::make('license_required', 'license_image is required for store/company registration.', 422);
         }

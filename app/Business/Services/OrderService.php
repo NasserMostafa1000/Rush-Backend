@@ -503,8 +503,10 @@ class OrderService
         $map = [
             'send a package' => Service::SEND_A_PACKAGE,
             'send_a_package' => Service::SEND_A_PACKAGE,
+            'send_package' => Service::SEND_A_PACKAGE,
             'receive a package' => Service::RECEIVE_A_PACKAGE,
             'receive_a_package' => Service::RECEIVE_A_PACKAGE,
+            'receive_package' => Service::RECEIVE_A_PACKAGE,
             'personal shopping' => Service::PERSONAL_SHOPPING,
             'personal_shopping' => Service::PERSONAL_SHOPPING,
             'package from market' => Service::PERSONAL_SHOPPING,

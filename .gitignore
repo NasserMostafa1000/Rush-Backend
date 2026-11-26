@@ -31,3 +31,8 @@ SESSION_CONTEXT.md
 /.fleet
 /.idea
 /.vscode
+
+_login.json
+_login_out.json
+_emu_req.txt
+
