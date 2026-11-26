@@ -29,6 +29,7 @@ return [
         'services' => 'Services',
         'transportations' => 'Vehicles',
         'platform_settings' => 'Platform settings',
+        'change_password' => 'Change password',
     ],
 
     'models' => [
@@ -66,6 +67,9 @@ return [
         'email' => 'Email',
         'phone' => 'Phone',
         'password' => 'Password',
+        'current_password' => 'Current password',
+        'new_password' => 'New password',
+        'confirm_password' => 'Confirm password',
         'preferred_language' => 'Language',
         'auth' => 'Auth',
         'auth_provider' => 'Auth provider',
@@ -166,9 +170,11 @@ return [
         'edit' => 'Edit',
         'delete' => 'Delete',
         'create' => 'Create',
+        'save_password' => 'Save password',
     ],
 
     'settings_saved' => 'Settings saved',
+    'password_changed' => 'Password updated',
 
     'dashboard' => [
         'customers' => 'Customers',
@@ -216,6 +222,8 @@ return [
         'vehicles' => 'Vehicles',
         'order_details' => 'Order details / stops',
         'status_timeline' => 'Status timeline',
+        'change_password' => 'Dashboard password',
+        'change_password_help' => 'Update the password you use to sign in to Rush Admin.',
     ],
 
     'roles' => [

@@ -29,6 +29,7 @@ return [
         'services' => 'الخدمات',
         'transportations' => 'المركبات',
         'platform_settings' => 'إعدادات المنصة',
+        'change_password' => 'تغيير كلمة المرور',
     ],
 
     'models' => [
@@ -66,6 +67,9 @@ return [
         'email' => 'البريد الإلكتروني',
         'phone' => 'الهاتف',
         'password' => 'كلمة المرور',
+        'current_password' => 'كلمة المرور الحالية',
+        'new_password' => 'كلمة المرور الجديدة',
+        'confirm_password' => 'تأكيد كلمة المرور',
         'preferred_language' => 'اللغة',
         'auth' => 'الدخول',
         'auth_provider' => 'مزوّد الدخول',
@@ -166,9 +170,11 @@ return [
         'edit' => 'تعديل',
         'delete' => 'حذف',
         'create' => 'إنشاء',
+        'save_password' => 'حفظ كلمة المرور',
     ],
 
     'settings_saved' => 'تم حفظ الإعدادات',
+    'password_changed' => 'تم تحديث كلمة المرور',
 
     'dashboard' => [
         'customers' => 'العملاء',
@@ -216,6 +222,8 @@ return [
         'vehicles' => 'المركبات',
         'order_details' => 'تفاصيل الطلب / التوقفات',
         'status_timeline' => 'سجل الحالات',
+        'change_password' => 'كلمة مرور اللوحة',
+        'change_password_help' => 'حدّث كلمة المرور التي تستخدمها لتسجيل الدخول إلى لوحة راش.',
     ],
 
     'roles' => [

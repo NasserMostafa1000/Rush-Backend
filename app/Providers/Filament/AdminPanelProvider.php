@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\ChangePassword;
 use App\Filament\Pages\Dashboard;
 use App\Http\Middleware\SetAdminLocale;
 use Filament\Http\Middleware\Authenticate;
@@ -71,6 +72,11 @@ class AdminPanelProvider extends PanelProvider
                 fn (): string => Blade::render('@include(\'filament.hooks.locale-switcher\')'),
             )
             ->userMenuItems([
+                'change-password' => MenuItem::make()
+                    ->label(fn (): string => __('admin.nav.change_password'))
+                    ->url(fn (): string => ChangePassword::getUrl())
+                    ->icon('heroicon-o-key')
+                    ->sort(-30),
                 'locale-en' => MenuItem::make()
                     ->label(fn (): string => __('admin.switch_to_en'))
                     ->url(fn (): string => route('admin.locale', ['locale' => 'en']))

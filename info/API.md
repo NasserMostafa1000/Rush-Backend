@@ -27,6 +27,7 @@ Flutter computes order totals from service prices. Backend does **not** reprice;
 | PATCH | `/auth/language` | Bearer | `en` / `ar` |
 | PATCH | `/auth/profile` | Bearer | Edit Profile (Figma): name/email/phone/language/push toggle |
 | POST | `/auth/profile` | Bearer | Same + `profile_image` multipart (Change photo) |
+| PUT/PATCH/POST | `/auth/password` | Bearer | Set/change password. Body: `password`, `password_confirmation`, and `current_password` when `has_password=true`. Profile includes `has_password`. |
 | PATCH | `/auth/location` | Bearer | `{ latitude, longitude }` → stores GPS + H3 hex on `users` (syncs driver_profiles) |
 | POST | `/auth/device-tokens` | Bearer | register FCM/APNs token `{ token, platform?, device_name? }` |
 | DELETE | `/auth/device-tokens` | Bearer | body `{ token }` |

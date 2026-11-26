@@ -140,4 +140,17 @@ class AuthController extends Controller
     {
         return response()->json($this->auth->acceptTerms($request->user()));
     }
+
+    public function updatePassword(Request $request)
+    {
+        $data = $request->validate([
+            'password' => ['required', 'string', 'min:8', 'max:72'],
+            'password_confirmation' => ['required', 'string', 'min:8', 'max:72'],
+            'current_password' => ['nullable', 'string', 'max:72'],
+        ]);
+
+        return response()->json(
+            $this->auth->updatePassword($request->user(), $data)
+        );
+    }
 }

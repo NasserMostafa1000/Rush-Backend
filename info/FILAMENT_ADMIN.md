@@ -53,6 +53,7 @@ Custom CSS: `public/css/rush-admin.css` · Help helper: `app/Filament/Support/Ru
 - **Stats cards:** customers / stores / drivers / admins, orders (active · delivered · cancelled), revenue + tips + driver pay (delivered), drivers online + pending verification + open tickets + pending payouts.
 - **Charts:** orders last 14 days (olive line), users by role (doughnut), orders by status (bar).
 - Widgets live in `app/Filament/Widgets/`.
+- **Change password:** user menu → **Change password** (`/admin/change-password`) — current + new + confirm for the signed-in admin.
 
 ---
 

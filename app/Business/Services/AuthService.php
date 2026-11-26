@@ -11,6 +11,7 @@ use App\Data\Models\OrderStatus;
 use App\Data\Models\User;
 use App\Data\Models\UserRole;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 
 class AuthService
 {
@@ -218,6 +219,41 @@ class AuthService
         return ['user' => $this->present($user->fresh())];
     }
 
+    /**
+     * Set password (first time) or change password (when one already exists).
+     *
+     * @param  array{password: string, password_confirmation: string, current_password?: ?string}  $data
+     * @return array{user: array}
+     */
+    public function updatePassword(User $user, array $data): array
+    {
+        $password = (string) ($data['password'] ?? '');
+        $confirmation = (string) ($data['password_confirmation'] ?? '');
+        $hasPassword = filled($user->password);
+
+        if (strlen($password) < 8) {
+            throw ApiException::make('password_too_short', 'Password must be at least 8 characters.', 422);
+        }
+
+        if ($password !== $confirmation) {
+            throw ApiException::make('password_mismatch', 'Password confirmation does not match.', 422);
+        }
+
+        if ($hasPassword) {
+            $current = (string) ($data['current_password'] ?? '');
+            if ($current === '') {
+                throw ApiException::make('current_password_required', 'Current password is required.', 422);
+            }
+            if (! Hash::check($current, (string) $user->password)) {
+                throw ApiException::make('current_password_invalid', 'Current password is incorrect.', 401);
+            }
+        }
+
+        $user->forceFill(['password' => $password])->save();
+
+        return ['user' => $this->present($user->fresh())];
+    }
+
     private function finalizeNewUser(User $user, ?string $inviteCode, ?string $licensePath): void
     {
         $updates = [];
@@ -291,6 +327,7 @@ class AuthService
             'profile_image_path' => $user->profile_image_path,
             'profile_image_url' => $this->r2->url($user->profile_image_path),
             'push_notifications_enabled' => (bool) $user->push_notifications_enabled,
+            'has_password' => filled($user->password),
             'terms_accepted_at' => optional($user->terms_accepted_at)?->toIso8601String(),
             'location' => $this->locations->present($user),
             'driver' => $user->isDriver() ? $this->drivers->present($user) : null,

@@ -40,6 +40,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/logout', [AuthController::class, 'logout']);
             Route::patch('/language', [AuthController::class, 'updateLanguage']);
             Route::match(['patch', 'post'], '/profile', [AuthController::class, 'updateProfile']);
+            Route::match(['put', 'patch', 'post'], '/password', [AuthController::class, 'updatePassword']);
             Route::patch('/location', [AuthController::class, 'updateLocation']);
             Route::post('/device-tokens', [DeviceTokenController::class, 'store']);
             Route::delete('/device-tokens', [DeviceTokenController::class, 'destroy']);
