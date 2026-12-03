@@ -31,15 +31,33 @@ return [
         'fake' => (bool) env('STRIPE_FAKE', env('APP_ENV') === 'testing'),
     ],
 
+    // Legacy R2 keys kept for older .env files; uploads now use local media disk.
     'r2' => [
-        'root' => env('R2_ROOT', 'rush'),
-        'public_url' => env('R2_PUBLIC_URL'),
-        'fake' => (bool) env('R2_FAKE', env('APP_ENV') === 'testing'),
+        'root' => env('R2_ROOT', env('MEDIA_ROOT', 'rush')),
+        'public_url' => env('R2_PUBLIC_URL', env('MEDIA_PUBLIC_URL')),
+        'fake' => (bool) env('R2_FAKE', env('MEDIA_FAKE', env('APP_ENV') === 'testing')),
+    ],
+
+    // Local server media: storage/app/public/{root}/{folder}/… served at /storage/…
+    'media' => [
+        'disk' => env('MEDIA_DISK', 'public'),
+        'root' => env('MEDIA_ROOT', env('R2_ROOT', 'rush')),
+        'public_url' => env('MEDIA_PUBLIC_URL', rtrim((string) env('APP_URL', ''), '/').'/storage'),
+        'fake' => (bool) env('MEDIA_FAKE', env('R2_FAKE', env('APP_ENV') === 'testing')),
     ],
 
     'fcm' => [
+        // Legacy key kept for backwards-compatible env files; HTTP v1 uses the service account.
         'server_key' => env('FCM_SERVER_KEY'),
+        'project_id' => env('FIREBASE_PROJECT_ID'),
+        'credentials' => env('FIREBASE_CREDENTIALS', 'storage/app/firebase/service-account.json'),
         'fake' => (bool) env('FCM_FAKE', true),
+        // HTTPS image for rich push artwork (logo). Defaults to public Rush logo.
+        'notification_image' => env(
+            'FCM_NOTIFICATION_IMAGE',
+            rtrim((string) env('APP_URL', ''), '/').'/images/rush-logo.png'
+        ),
+        'app_name' => env('FCM_APP_NAME', env('APP_NAME', 'Rush')),
     ],
 
 ];

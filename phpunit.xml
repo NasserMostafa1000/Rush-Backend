@@ -28,6 +28,7 @@
         <env name="RUSH_PHONE_OTP_REQUIRED" value="false"/>
         <env name="STRIPE_FAKE" value="true"/>
         <env name="R2_FAKE" value="true"/>
+        <env name="MEDIA_FAKE" value="true"/>
         <env name="FCM_FAKE" value="true"/>
         <env name="STRIPE_CURRENCY" value="aed"/>
         <env name="BROADCAST_CONNECTION" value="log"/>

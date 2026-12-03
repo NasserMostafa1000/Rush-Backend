@@ -40,7 +40,7 @@ class DriverOrderController extends Controller
     public function index(Request $request)
     {
         $data = $request->validate([
-            'scope' => ['nullable', 'string', 'in:active,history,all'],
+            'scope' => ['nullable', 'string', 'in:active,completed,cancelled,history,all'],
         ]);
 
         return response()->json(
@@ -93,8 +93,12 @@ class DriverOrderController extends Controller
 
     public function earnings(Request $request)
     {
+        $data = $request->validate([
+            'period' => ['nullable', 'string', 'in:today,7d,month'],
+        ]);
+
         return response()->json(
-            $this->driverOrders->earnings($request->user())
+            $this->driverOrders->earnings($request->user(), $data['period'] ?? '7d')
         );
     }
 }

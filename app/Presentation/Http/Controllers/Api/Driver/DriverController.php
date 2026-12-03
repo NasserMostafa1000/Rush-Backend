@@ -19,6 +19,13 @@ class DriverController extends Controller
         ]);
     }
 
+    public function ratings(Request $request)
+    {
+        return response()->json(
+            $this->drivers->ratings($request->user())
+        );
+    }
+
     public function updateProfile(Request $request)
     {
         $data = $request->validate([

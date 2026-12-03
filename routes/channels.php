@@ -8,8 +8,8 @@ Broadcast::channel('users.{userId}', function (User $user, int $userId) {
     return (int) $user->id === $userId;
 });
 
-Broadcast::channel('drivers.{userId}', function (User $user, int $userId) {
-    return (int) $user->id === $userId && $user->isDriver();
+Broadcast::channel('drivers.{publicId}', function (User $user, string $publicId) {
+    return $user->isDriver() && (string) $user->public_id === $publicId;
 });
 
 Broadcast::channel('orders.{orderId}', function (User $user, string $orderId) {

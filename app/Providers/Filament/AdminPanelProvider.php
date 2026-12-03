@@ -48,12 +48,16 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
                 function (): HtmlString {
-                    $path = public_path('css/rush-admin.css');
-                    $version = is_file($path) ? (string) filemtime($path) : (string) time();
+                    $links = '';
+                    foreach (['css/rush-admin.css', 'css/rush-driver-card.css'] as $rel) {
+                        $path = public_path($rel);
+                        $version = is_file($path) ? (string) filemtime($path) : (string) time();
+                        $links .= '<link rel="stylesheet" href="'.e(asset($rel).'?v='.$version).'">';
+                    }
 
                     // novalidate: block browser English HTML5 errors; use Laravel/Filament locale messages instead.
                     return new HtmlString(
-                        '<link rel="stylesheet" href="'.e(asset('css/rush-admin.css').'?v='.$version).'">'
+                        $links
                         .'<script>(function(){const apply=()=>document.querySelectorAll("form").forEach((f)=>f.setAttribute("novalidate","novalidate"));'
                         .'document.addEventListener("DOMContentLoaded",apply);'
                         .'document.addEventListener("livewire:navigated",apply);'

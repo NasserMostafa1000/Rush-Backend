@@ -9,3 +9,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote')->hourly();
 
 Schedule::command('rush:process-awaiting-driver-offers')->everyMinute();
+Schedule::command('rush:cache-outbox-drain')->everyMinute();
+Schedule::command('rush:purge-draft-id-docs --hours=2')->everyFifteenMinutes();

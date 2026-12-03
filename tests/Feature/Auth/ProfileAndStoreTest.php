@@ -15,6 +15,8 @@ class ProfileAndStoreTest extends TestCase
 
     public function test_register_store_requires_license_image(): void
     {
+        config(['rush.auth.store_license_required' => true]);
+
         $this->postJson('/api/v1/auth/register', [
             'login_provider_name' => 'phone',
             'phone' => '971501234567',

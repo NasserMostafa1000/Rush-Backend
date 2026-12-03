@@ -84,7 +84,10 @@ final class UserResourceSchema
                     ),
                 Forms\Components\Select::make('preferred_language')
                     ->label(__('admin.fields.preferred_language'))
-                    ->options(['en' => 'English', 'ar' => 'Arabic'])
+                    ->options([
+                        'en' => __('admin.langs.en'),
+                        'ar' => __('admin.langs.ar'),
+                    ])
                     ->required()
                     ->validationAttribute(__('admin.fields.preferred_language'))
                     ->rushHelp(

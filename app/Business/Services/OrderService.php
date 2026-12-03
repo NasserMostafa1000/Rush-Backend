@@ -2,7 +2,9 @@
 
 namespace App\Business\Services;
 
+use App\Business\Cache\SmartCache;
 use App\Business\Exceptions\ApiException;
+use App\Business\Presenters\OrderApiPresenter;
 use App\Business\Support\RushId;
 use App\Data\Models\DeliveryPreference;
 use App\Data\Models\DeliverySpeed;
@@ -24,6 +26,8 @@ class OrderService
         private readonly LoyaltyService $loyalty,
         private readonly CloudflareR2Service $r2,
         private readonly NotificationService $notifications,
+        private readonly OrderApiPresenter $orderPresenter,
+        private readonly SmartCache $cache,
     ) {
     }
 
@@ -178,17 +182,34 @@ class OrderService
             $this->notifications->notifyApprovedDriversNewOrder($order);
         }
 
+        $presented = $this->present($order);
+        $this->cache->onOrderCreated((int) $user->id, $presented);
+
         return [
-            'order' => $this->present($order),
+            'order' => $presented,
             'payment' => $this->payments->presentPayment($payment),
         ];
     }
 
     public function show(User $user, string $orderId): array
     {
-        $order = $this->findOwned($user, $orderId);
+        $cached = $this->cache->getOrder($orderId);
+        if (is_array($cached)) {
+            // Ownership check without full hydrate when possible.
+            $owned = Order::query()
+                ->where('id', strtoupper($orderId))
+                ->where('user_id', $user->id)
+                ->exists();
+            if ($owned) {
+                return ['order' => $cached];
+            }
+        }
 
-        return ['order' => $this->present($order)];
+        $order = $this->findOwned($user, $orderId);
+        $presented = $this->present($order);
+        $this->cache->putOrder($presented);
+
+        return ['order' => $presented];
     }
 
     /**
@@ -202,8 +223,14 @@ class OrderService
         $page = max(1, (int) ($filters['page'] ?? 1));
         $perPage = min(50, max(1, (int) ($filters['per_page'] ?? 20)));
 
+        $cacheKey = $this->cache->userOrdersListKey((int) $user->id, $scope, $search, $page, $perPage);
+        $cached = $this->cache->get($cacheKey);
+        if (is_array($cached) && isset($cached['orders'], $cached['meta'])) {
+            return $cached;
+        }
+
         $query = Order::query()
-            ->with(['service', 'status', 'details', 'driver.driverProfile', 'driver.driverVehicles'])
+            ->with(OrderApiPresenter::RELATIONS)
             ->where('user_id', $user->id)
             ->orderByDesc('ordered_at');
 
@@ -238,8 +265,13 @@ class OrderService
         $total = (clone $query)->count();
         $orders = $query->forPage($page, $perPage)->get();
 
-        return [
-            'orders' => $orders->map(fn (Order $o) => $this->present($o))->values()->all(),
+        $payload = [
+            'orders' => $orders->map(function (Order $o) {
+                $row = $this->present($o);
+                $this->cache->putOrder($row);
+
+                return $row;
+            })->values()->all(),
             'meta' => [
                 'page' => $page,
                 'per_page' => $perPage,
@@ -247,6 +279,11 @@ class OrderService
                 'has_more' => ($page * $perPage) < $total,
             ],
         ];
+
+        // Cache first-page / common list shapes for smart prepend/patch later.
+        $this->cache->put($cacheKey, $payload);
+
+        return $payload;
     }
 
     /**
@@ -260,7 +297,7 @@ class OrderService
         $order->loadMissing(['driver.driverProfile', 'driver.driverVehicles.transportation', 'status']);
 
         $status = OrderStatus::codeFromId((int) $order->status_id);
-        $driverPayload = $this->presentDriverSummary($order);
+        $driverPayload = $this->present($order)['driver'] ?? null;
 
         $location = null;
         if ($order->driver) {
@@ -390,21 +427,39 @@ class OrderService
             'rating_comment' => $comment,
         ])->save();
 
-        return ['order' => $this->present($order->fresh([
-            'service', 'status', 'promoCode', 'details.transportation',
-            'details.deliveryPreference', 'details.deliverySpeed', 'statusEvents.status', 'payments',
-        ]))];
+        $fresh = $order->fresh(OrderApiPresenter::RELATIONS);
+        $presented = $this->present($fresh);
+        $driverId = $fresh->driver_id ? (int) $fresh->driver_id : null;
+        $this->cache->onOrderUpdated((int) $user->id, $presented, $driverId);
+
+        if ($driverId) {
+            $this->cache->invalidateDriverProfile($driverId);
+            $driver = User::query()->find($driverId);
+            if ($driver) {
+                $stars = (int) $fresh->rating;
+                $this->notifications->push($driver, [
+                    'title_en' => 'New customer rating',
+                    'title_ar' => 'تقييم جديد من عميل',
+                    'body_en' => "Order {$fresh->id} was rated {$stars}/5.",
+                    'body_ar' => "تم تقييم الطلب {$fresh->id} بـ {$stars}/5.",
+                    'route' => '/ratings-feedback',
+                    'data' => [
+                        'category' => 'Orders',
+                        'type' => 'rating',
+                        'order_id' => $fresh->id,
+                        'rating' => $stars,
+                    ],
+                ]);
+            }
+        }
+
+        return ['order' => $presented];
     }
 
     private function findOwned(User $user, string $orderId): Order
     {
         $order = Order::query()
-            ->with([
-                'service', 'status', 'promoCode',
-                'driver.driverProfile', 'driver.driverVehicles.transportation',
-                'details.transportation', 'details.deliveryPreference', 'details.deliverySpeed',
-                'statusEvents.status', 'payments',
-            ])
+            ->with(OrderApiPresenter::RELATIONS)
             ->where('id', strtoupper($orderId))
             ->where('user_id', $user->id)
             ->first();
@@ -613,152 +668,11 @@ class OrderService
         return mb_substr((string) $value, 0, $max);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function present(Order $order): array
     {
-        if (! $order->relationLoaded('driver')) {
-            $order->loadMissing('driver');
-        }
-
-        return [
-            'id' => $order->id,
-            'service_id' => (int) $order->service_id,
-            'service_name' => $order->service?->service_name,
-            'status_id' => (int) $order->status_id,
-            'status' => OrderStatus::codeFromId((int) $order->status_id),
-            'payment_method' => $order->payment_method,
-            'payer' => $order->payer,
-            'pickup_timing' => $order->pickup_timing,
-            'scheduled_pickup_at' => $order->scheduled_pickup_at?->utc()->toIso8601String(),
-            'distance_km' => $order->distance_km !== null ? (string) $order->distance_km : null,
-            'subtotal' => (string) $order->subtotal,
-            'discount_amount' => (string) $order->discount_amount,
-            'tip_amount' => (string) $order->tip_amount,
-            'driver_earning_amount' => $order->driver_earning_amount !== null
-                ? (string) $order->driver_earning_amount
-                : null,
-            'loyalty_discount_amount' => (string) $order->loyalty_discount_amount,
-            'loyalty_points_redeemed' => (int) $order->loyalty_points_redeemed,
-            'promo_code' => $order->promoCode?->code,
-            'total' => (string) $order->total,
-            'estimated_pickup_minutes' => $order->estimated_pickup_minutes,
-            'estimated_delivery_minutes' => $order->estimated_delivery_minutes,
-            'rating' => $order->rating,
-            'rating_comment' => $order->rating_comment,
-            'delivery_proof_path' => $order->delivery_proof_path,
-            'delivery_proof_url' => $this->r2->url($order->delivery_proof_path),
-            'picked_up_at' => $order->picked_up_at?->utc()->toIso8601String(),
-            'delivered_at' => $order->delivered_at?->utc()->toIso8601String(),
-            'can_cancel' => OrderStatus::isCancellable((int) $order->status_id),
-            'cancellation_reason' => $order->cancellation_reason,
-            'cancelled_at' => $order->cancelled_at?->utc()->toIso8601String(),
-            'refund_status' => $order->refund_status,
-            'driver_id' => $order->driver?->public_id,
-            'driver' => $this->presentDriverSummary($order),
-            'receipt' => [
-                'order_id' => $order->id,
-                'transaction_id' => $order->relationLoaded('payments')
-                    ? optional($order->payments->sortByDesc('id')->first())->transaction_id
-                    : null,
-                'payment_method' => $order->payment_method,
-                'total' => (string) $order->total,
-                'currency' => strtoupper((string) config('services.stripe.currency', 'aed')),
-                'paid_at' => $order->relationLoaded('payments')
-                    ? optional($order->payments->sortByDesc('id')->first())->paid_at?->utc()->toIso8601String()
-                    : null,
-            ],
-            'ordered_at' => $order->ordered_at?->utc()->toIso8601String(),
-            'created_at' => $order->created_at?->utc()->toIso8601String(),
-            'timeline' => $order->relationLoaded('statusEvents')
-                ? $order->statusEvents->map(fn (OrderStatusEvent $e) => [
-                    'status' => OrderStatus::codeFromId((int) $e->status_id),
-                    'note' => $e->note,
-                    'occurred_at' => $e->occurred_at?->utc()->toIso8601String(),
-                ])->values()->all()
-                : [],
-            'payment' => $order->relationLoaded('payments')
-                ? optional($order->payments->sortByDesc('id')->first(), fn ($p) => $this->payments->presentPayment($p))
-                : null,
-            'details' => $order->details->map(function (OrderDetail $d) {
-                return [
-                    'id' => $d->id,
-                    'transportation_id' => (int) $d->transportation_id,
-                    'transportation' => $d->transportation?->code,
-                    'delivery_preference_id' => $d->delivery_preference_id !== null ? (int) $d->delivery_preference_id : null,
-                    'delivery_preference' => $d->deliveryPreference?->code,
-                    'delivery_speed_id' => (int) $d->delivery_speed_id,
-                    'delivery_speed' => $d->deliverySpeed?->code,
-                    'minutes' => $d->minutes,
-                    'pickup_latitude' => (string) $d->pickup_latitude,
-                    'pickup_longitude' => (string) $d->pickup_longitude,
-                    'dropoff_latitude' => (string) $d->dropoff_latitude,
-                    'dropoff_longitude' => (string) $d->dropoff_longitude,
-                    'pickup_address' => $d->pickup_address,
-                    'pickup_building_name' => $d->pickup_building_name,
-                    'pickup_apartment_number' => $d->pickup_apartment_number,
-                    'dropoff_address' => $d->dropoff_address,
-                    'dropoff_building_name' => $d->dropoff_building_name,
-                    'dropoff_apartment_number' => $d->dropoff_apartment_number,
-                    'package_size' => $d->package_size,
-                    'pickup_notes' => $d->pickup_notes,
-                    'dropoff_notes' => $d->dropoff_notes,
-                    'store_name' => $d->store_name,
-                    'shopping_request' => $d->shopping_request,
-                    'is_already_paid' => $d->is_already_paid,
-                    'expected_order_value' => $d->expected_order_value !== null ? (string) $d->expected_order_value : null,
-                    'invoice_image_path' => $d->invoice_image_path,
-                    'invoice_image_url' => $this->r2->url($d->invoice_image_path),
-                    'sender_name' => $d->sender_name,
-                    'sender_phone' => $d->sender_phone,
-                    'receiver_name' => $d->receiver_name,
-                    'receiver_phone' => $d->receiver_phone,
-                    'inside_the_package' => $d->inside_the_package,
-                ];
-            })->values()->all(),
-        ];
-    }
-
-    /**
-     * Public driver card for customer tracking / Call rider (no sensitive payout fields).
-     *
-     * @return array<string, mixed>|null
-     */
-    private function presentDriverSummary(Order $order): ?array
-    {
-        $driver = $order->driver;
-        if (! $driver) {
-            return null;
-        }
-
-        if (! $order->relationLoaded('driver') || ($driver->relationLoaded('driverProfile') === false)) {
-            $driver->loadMissing(['driverProfile', 'driverVehicles.transportation']);
-        }
-
-        $profile = $driver->driverProfile;
-        $vehicle = $driver->driverVehicles
-            ? $driver->driverVehicles->firstWhere('is_current', true)
-            : null;
-
-        if ($vehicle === null) {
-            $vehicle = \App\Data\Models\DriverVehicle::query()
-                ->with('transportation')
-                ->where('user_id', $driver->id)
-                ->where('is_current', true)
-                ->first();
-        } elseif (! $vehicle->relationLoaded('transportation')) {
-            $vehicle->loadMissing('transportation');
-        }
-
-        return [
-            'id' => $driver->public_id,
-            'name' => $driver->name,
-            'phone' => $driver->phone,
-            'profile_image_url' => $this->r2->url($profile?->personal_photo_path ?: $driver->profile_image_path),
-            'vehicle' => $vehicle ? [
-                'transportation' => $vehicle->transportation?->code,
-                'model' => $vehicle->model,
-                'color' => $vehicle->color,
-                'plate_number' => $vehicle->plate_number,
-            ] : null,
-        ];
+        return $this->orderPresenter->present($order);
     }
 }

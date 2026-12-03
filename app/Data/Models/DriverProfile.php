@@ -39,6 +39,7 @@ class DriverProfile extends Model
         'verification_status',
         'verification_note',
         'submitted_at',
+        'id_docs_draft_at',
         'verified_at',
         'is_online',
         'last_latitude',
@@ -51,6 +52,7 @@ class DriverProfile extends Model
         return [
             'user_id' => 'integer',
             'submitted_at' => 'datetime',
+            'id_docs_draft_at' => 'datetime',
             'verified_at' => 'datetime',
             'is_online' => 'boolean',
             'last_latitude' => 'decimal:7',

@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureDriver;
 use App\Presentation\Http\Controllers\Api\Address\SavedAddressController;
+use App\Presentation\Http\Controllers\Api\Admin\CacheMetricsController;
 use App\Presentation\Http\Controllers\Api\Admin\DriverEarningsController;
 use App\Presentation\Http\Controllers\Api\Admin\DriverVerificationController;
 use App\Presentation\Http\Controllers\Api\Admin\PayoutController;
@@ -14,12 +15,14 @@ use App\Presentation\Http\Controllers\Api\Driver\DriverController;
 use App\Presentation\Http\Controllers\Api\Driver\DriverOrderController;
 use App\Presentation\Http\Controllers\Api\Driver\DriverWalletController;
 use App\Presentation\Http\Controllers\Api\Driver\TransportationController;
+use App\Presentation\Http\Controllers\Api\Legal\LegalContentController;
 use App\Presentation\Http\Controllers\Api\Loyalty\LoyaltyController;
 use App\Presentation\Http\Controllers\Api\Notification\NotificationController;
 use App\Presentation\Http\Controllers\Api\Order\OrderController;
 use App\Presentation\Http\Controllers\Api\Order\ReceiptController;
 use App\Presentation\Http\Controllers\Api\Payment\StripeWebhookController;
 use App\Presentation\Http\Controllers\Api\Support\SupportTicketController;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -34,9 +37,27 @@ Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
         Route::post('/register', [AuthController::class, 'register']);
         Route::post('/login', [AuthController::class, 'login']);
+        Route::post('/phone/check', [AuthController::class, 'checkPhone']);
 
         Route::middleware('auth:sanctum')->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
+            Route::post('/broadcasting/auth', function (\Illuminate\Http\Request $request) {
+                return Broadcast::auth($request);
+            });
+            Route::get('/realtime', function (\Illuminate\Http\Request $request) {
+                $key = (string) config('broadcasting.connections.reverb.key', '');
+
+                return response()->json([
+                    'ok' => true,
+                    'realtime' => [
+                        'enabled' => $key !== '',
+                        'key' => $key,
+                        'host' => $request->getHost(),
+                        'port' => (int) config('broadcasting.connections.reverb.options.port', 8080),
+                        'scheme' => (string) config('broadcasting.connections.reverb.options.scheme', 'http') === 'https' ? 'wss' : 'ws',
+                    ],
+                ]);
+            });
             Route::post('/logout', [AuthController::class, 'logout']);
             Route::patch('/language', [AuthController::class, 'updateLanguage']);
             Route::match(['patch', 'post'], '/profile', [AuthController::class, 'updateProfile']);
@@ -49,6 +70,7 @@ Route::prefix('v1')->group(function () {
     });
 
     Route::get('/loyalty', [LoyaltyController::class, 'info']);
+    Route::get('/legal/{audience}/{doc}', [LegalContentController::class, 'show']);
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/orders', [OrderController::class, 'index']);
@@ -76,6 +98,7 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware(EnsureDriver::class)->prefix('driver')->group(function () {
             Route::get('/profile', [DriverController::class, 'show']);
+            Route::get('/ratings', [DriverController::class, 'ratings']);
             Route::patch('/profile', [DriverController::class, 'updateProfile']);
             Route::post('/documents', [DriverController::class, 'uploadDocuments']);
             Route::match(['put', 'post'], '/vehicle', [DriverController::class, 'upsertVehicle']);
@@ -99,9 +122,11 @@ Route::prefix('v1')->group(function () {
             Route::get('/promo-codes', [PromoCodeController::class, 'index']);
             Route::post('/promo-codes', [PromoCodeController::class, 'store']);
             Route::put('/loyalty', [LoyaltyController::class, 'update']);
+            Route::put('/legal/{audience}/{doc}', [LegalContentController::class, 'update']);
             Route::post('/drivers/{user}/verify', [DriverVerificationController::class, 'update']);
             Route::get('/driver-earnings', [DriverEarningsController::class, 'show']);
             Route::put('/driver-earnings', [DriverEarningsController::class, 'update']);
+            Route::get('/cache/metrics', [CacheMetricsController::class, 'show']);
             Route::patch('/services/{service}', [CatalogController::class, 'updateService']);
             Route::patch('/transportations/{transportation}', [TransportationController::class, 'update']);
             Route::get('/support/tickets', [SupportTicketController::class, 'adminIndex']);

@@ -147,7 +147,7 @@ H3 nearby offers go only to **approved + Active (`is_online=true`)** drivers wit
 | GET | `/orders/{id}/receipt` | Bearer | JSON receipt |
 | GET | `/orders/{id}/receipt.html` | Bearer | printable HTML |
 | POST | `/auth/terms/accept` | Bearer | stores `terms_accepted_at` |
-| POST/DELETE | `/auth/device-tokens` | Bearer | FCM tokens (`FCM_FAKE=true` logs only) |
+| POST/DELETE | `/auth/device-tokens` | Bearer | FCM tokens (HTTP v1 via `FIREBASE_CREDENTIALS`; `FCM_FAKE=true` logs only) |
 
 Broadcast events (needs `BROADCAST_CONNECTION` + client auth): `order.status.changed`, `driver.order.offer`, `driver.location.updated` on private channels `users.{id}`, `drivers.{id}`, `orders.{orderId}`.
 

@@ -29,6 +29,8 @@ return [
         'services' => 'Services',
         'transportations' => 'Vehicles',
         'platform_settings' => 'Platform settings',
+        'legal_content' => 'Terms & privacy',
+        'send_notifications' => 'Send notifications',
         'change_password' => 'Change password',
     ],
 
@@ -75,6 +77,11 @@ return [
         'auth_provider' => 'Auth provider',
         'loyalty_points' => 'Loyalty points',
         'push_notifications' => 'Push notifications',
+        'notification_audience' => 'Audience',
+        'notification_recipients' => ':count users will be targeted (push enabled)',
+        'notification_title' => 'Title',
+        'notification_body' => 'Message',
+        'notification_route' => 'Optional deep link route',
         'latitude' => 'Latitude',
         'longitude' => 'Longitude',
         'h3_index' => 'H3 index',
@@ -137,6 +144,18 @@ return [
         'earnings_per_delivery' => 'Earnings per delivery (AED)',
         'offer_timeout_minutes' => 'Order offer timeout (minutes)',
         'offer_renotify_minutes' => 'Offer renotify (minutes)',
+        'legal_audience' => 'App audience',
+        'legal_doc' => 'Document',
+        'legal_terms' => 'Terms of service',
+        'legal_privacy' => 'Privacy policy',
+        'legal_title' => 'Page title',
+        'legal_notice_label' => 'Notice label',
+        'legal_notice' => 'Notice text',
+        'legal_sections' => 'Sections',
+        'legal_section_title' => 'Section title',
+        'legal_section_body' => 'Section body',
+        'legal_footer_title' => 'Footer title',
+        'legal_footer_tagline' => 'Footer tagline',
         'store_name' => 'Store name',
         'speed' => 'Speed',
         'preference' => 'Preference',
@@ -158,6 +177,20 @@ return [
         'document_path' => 'Document',
         'rejection_note' => 'Rejection note',
         'actions' => 'Actions',
+        'personal_photo' => 'Personal photo',
+        'driving_license' => 'Driving license',
+        'national_id_front' => 'ID front',
+        'national_id_back' => 'ID back',
+        'national_id_number' => 'National ID number',
+        'emergency_contact_name' => 'Emergency contact',
+        'emergency_contact_phone' => 'Emergency phone',
+        'bank_name' => 'Bank name',
+        'ziina_payment_link' => 'Ziina link',
+        'verification_note' => 'Verification note',
+        'submitted_at' => 'Submitted at',
+        'r2_personal_path' => 'R2 personal photo path',
+        'r2_license_path' => 'R2 license path',
+        'no_image' => 'No image uploaded',
     ],
 
     'actions' => [
@@ -171,10 +204,14 @@ return [
         'delete' => 'Delete',
         'create' => 'Create',
         'save_password' => 'Save password',
+        'send_notification' => 'Send notification',
+        'open_full_image' => 'Open full image',
     ],
 
     'settings_saved' => 'Settings saved',
     'password_changed' => 'Password updated',
+    'notifications_queued_title' => 'Notification queued',
+    'notifications_queued_body' => 'Sending started in the background for :count users. Each user will get the message in their preferred language.',
 
     'dashboard' => [
         'customers' => 'Customers',
@@ -207,16 +244,38 @@ return [
         'cancelled' => 'Cancelled',
     ],
 
+    'driver_status' => [
+        'incomplete' => 'Incomplete',
+        'under_review' => 'Under review',
+        'approved' => 'Approved',
+        'rejected' => 'Rejected',
+    ],
+
+    'presence' => [
+        'online' => 'Online',
+        'offline' => 'Offline',
+    ],
+
+    'vehicle_types' => [
+        'car' => 'Car',
+        'motorcycle' => 'Motorcycle',
+    ],
+
     'sections' => [
         'role' => 'Role',
         'account' => 'Account',
         'loyalty_invite' => 'Loyalty & invite',
         'location' => 'Location',
         'driver_profile' => 'Driver profile',
+        'driver_card' => 'Driver card',
+        'driver_documents' => 'Documents & photos',
+        'driver_documents_help' => 'Review uploaded driver photos. Click an image to open it full size for verification.',
+        'driver_details' => 'Full driver details',
         'store_license' => 'Store license',
         'loyalty' => 'Loyalty',
         'driver_earnings' => 'Driver earnings',
         'order_offers' => 'Order offers',
+        'legal_selector' => 'Document',
         'order' => 'Order',
         'money' => 'Money',
         'vehicles' => 'Vehicles',
@@ -224,6 +283,16 @@ return [
         'status_timeline' => 'Status timeline',
         'change_password' => 'Dashboard password',
         'change_password_help' => 'Update the password you use to sign in to Rush Admin.',
+        'send_notifications' => 'Push notification',
+        'send_notifications_help' => 'Write Arabic and English copy. Each user receives the version matching their app language. Delivery is queued in the background (inbox + push).',
+    ],
+
+    'notification_audience' => [
+        'all' => 'All users (customers, stores, drivers)',
+        'customers' => 'Customers only',
+        'stores' => 'Stores only',
+        'customers_and_stores' => 'Customers + stores',
+        'drivers' => 'Drivers only',
     ],
 
     'roles' => [
@@ -231,6 +300,11 @@ return [
         'store' => 'Store',
         'driver' => 'Driver',
         'admin' => 'Admin',
+    ],
+
+    'langs' => [
+        'en' => 'English',
+        'ar' => 'Arabic',
     ],
 ];
 

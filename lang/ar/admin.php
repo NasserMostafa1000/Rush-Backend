@@ -29,6 +29,8 @@ return [
         'services' => 'الخدمات',
         'transportations' => 'المركبات',
         'platform_settings' => 'إعدادات المنصة',
+        'legal_content' => 'الشروط والخصوصية',
+        'send_notifications' => 'إرسال الإشعارات',
         'change_password' => 'تغيير كلمة المرور',
     ],
 
@@ -75,6 +77,11 @@ return [
         'auth_provider' => 'مزوّد الدخول',
         'loyalty_points' => 'نقاط الولاء',
         'push_notifications' => 'إشعارات الدفع',
+        'notification_audience' => 'الجمهور',
+        'notification_recipients' => 'سيتم الاستهداف لـ :count مستخدم (مفعّل الإشعارات)',
+        'notification_title' => 'العنوان',
+        'notification_body' => 'الرسالة',
+        'notification_route' => 'رابط اختياري داخل التطبيق',
         'latitude' => 'خط العرض',
         'longitude' => 'خط الطول',
         'h3_index' => 'مؤشر H3',
@@ -137,6 +144,18 @@ return [
         'earnings_per_delivery' => 'أرباح التوصيلة (درهم)',
         'offer_timeout_minutes' => 'مهلة عرض الطلب (دقائق)',
         'offer_renotify_minutes' => 'إعادة تنبيه العرض (دقائق)',
+        'legal_audience' => 'جمهور التطبيق',
+        'legal_doc' => 'المستند',
+        'legal_terms' => 'الشروط والأحكام',
+        'legal_privacy' => 'سياسة الخصوصية',
+        'legal_title' => 'عنوان الصفحة',
+        'legal_notice_label' => 'عنوان التنويه',
+        'legal_notice' => 'نص التنويه',
+        'legal_sections' => 'الأقسام',
+        'legal_section_title' => 'عنوان القسم',
+        'legal_section_body' => 'نص القسم',
+        'legal_footer_title' => 'عنوان التذييل',
+        'legal_footer_tagline' => 'شعار التذييل',
         'store_name' => 'اسم المتجر',
         'speed' => 'السرعة',
         'preference' => 'التفضيل',
@@ -158,6 +177,20 @@ return [
         'document_path' => 'المستند',
         'rejection_note' => 'ملاحظة الرفض',
         'actions' => 'الإجراءات',
+        'personal_photo' => 'الصورة الشخصية',
+        'driving_license' => 'رخصة القيادة',
+        'national_id_front' => 'وجه الهوية',
+        'national_id_back' => 'ظهر الهوية',
+        'national_id_number' => 'رقم الهوية',
+        'emergency_contact_name' => 'جهة اتصال الطوارئ',
+        'emergency_contact_phone' => 'هاتف الطوارئ',
+        'bank_name' => 'اسم البنك',
+        'ziina_payment_link' => 'رابط زيينة',
+        'verification_note' => 'ملاحظة التحقق',
+        'submitted_at' => 'وقت الإرسال',
+        'r2_personal_path' => 'مسار الصورة الشخصية في R2',
+        'r2_license_path' => 'مسار الرخصة في R2',
+        'no_image' => 'لا توجد صورة مرفوعة',
     ],
 
     'actions' => [
@@ -171,10 +204,14 @@ return [
         'delete' => 'حذف',
         'create' => 'إنشاء',
         'save_password' => 'حفظ كلمة المرور',
+        'send_notification' => 'إرسال الإشعار',
+        'open_full_image' => 'فتح الصورة كاملة',
     ],
 
     'settings_saved' => 'تم حفظ الإعدادات',
     'password_changed' => 'تم تحديث كلمة المرور',
+    'notifications_queued_title' => 'تم جدولة الإشعار',
+    'notifications_queued_body' => 'بدأ الإرسال في الخلفية لـ :count مستخدم. كل مستخدم سيستلم الرسالة بلغته المفضلة.',
 
     'dashboard' => [
         'customers' => 'العملاء',
@@ -207,16 +244,38 @@ return [
         'cancelled' => 'ملغى',
     ],
 
+    'driver_status' => [
+        'incomplete' => 'غير مكتمل',
+        'under_review' => 'قيد المراجعة',
+        'approved' => 'معتمد',
+        'rejected' => 'مرفوض',
+    ],
+
+    'presence' => [
+        'online' => 'متصل',
+        'offline' => 'غير متصل',
+    ],
+
+    'vehicle_types' => [
+        'car' => 'سيارة',
+        'motorcycle' => 'دراجة نارية',
+    ],
+
     'sections' => [
         'role' => 'الدور',
         'account' => 'الحساب',
         'loyalty_invite' => 'الولاء والدعوة',
         'location' => 'الموقع',
         'driver_profile' => 'ملف السائق',
+        'driver_card' => 'بطاقة السائق',
+        'driver_documents' => 'المستندات والصور',
+        'driver_documents_help' => 'راجع صور السائق المرفوعة. اضغط على الصورة لفتحها بالحجم الكامل للتحقق.',
+        'driver_details' => 'كل بيانات السائق',
         'store_license' => 'رخصة المتجر',
         'loyalty' => 'الولاء',
         'driver_earnings' => 'أرباح السائق',
         'order_offers' => 'عروض الطلبات',
+        'legal_selector' => 'المستند',
         'order' => 'الطلب',
         'money' => 'المبالغ',
         'vehicles' => 'المركبات',
@@ -224,6 +283,16 @@ return [
         'status_timeline' => 'سجل الحالات',
         'change_password' => 'كلمة مرور اللوحة',
         'change_password_help' => 'حدّث كلمة المرور التي تستخدمها لتسجيل الدخول إلى لوحة راش.',
+        'send_notifications' => 'إشعار فوري',
+        'send_notifications_help' => 'اكتب النص بالعربي والإنجليزي. كل مستخدم يستلم النسخة حسب لغة تطبيقه. الإرسال يتم في الخلفية (صندوق الوارد + الدفع).',
+    ],
+
+    'notification_audience' => [
+        'all' => 'كل المستخدمين (عملاء، متاجر، سائقون)',
+        'customers' => 'العملاء فقط',
+        'stores' => 'المتاجر فقط',
+        'customers_and_stores' => 'العملاء + المتاجر',
+        'drivers' => 'السائقون فقط',
     ],
 
     'roles' => [
@@ -231,6 +300,11 @@ return [
         'store' => 'متجر',
         'driver' => 'سائق',
         'admin' => 'أدمن',
+    ],
+
+    'langs' => [
+        'en' => 'الإنجليزية',
+        'ar' => 'العربية',
     ],
 ];
 

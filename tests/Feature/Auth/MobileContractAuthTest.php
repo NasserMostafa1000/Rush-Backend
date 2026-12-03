@@ -87,4 +87,31 @@ class MobileContractAuthTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('user.user_type', 'store');
     }
+
+    public function test_phone_check_reports_existence_and_role_filter(): void
+    {
+        User::factory()->create([
+            'phone' => '971501112233',
+            'user_role_id' => UserRole::DRIVER,
+            'phone_verified_at' => now(),
+        ]);
+
+        $this->postJson('/api/v1/auth/phone/check', [
+            'phone' => '+971501112233',
+        ])->assertOk()->assertJsonPath('exists', true);
+
+        $this->postJson('/api/v1/auth/phone/check', [
+            'phone' => '+971501112233',
+            'user_type' => 'driver',
+        ])->assertOk()->assertJsonPath('exists', true);
+
+        $this->postJson('/api/v1/auth/phone/check', [
+            'phone' => '+971501112233',
+            'user_type' => 'personal',
+        ])->assertOk()->assertJsonPath('exists', false);
+
+        $this->postJson('/api/v1/auth/phone/check', [
+            'phone' => '+971509999999',
+        ])->assertOk()->assertJsonPath('exists', false);
+    }
 }

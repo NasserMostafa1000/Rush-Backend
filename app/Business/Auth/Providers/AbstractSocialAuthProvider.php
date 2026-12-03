@@ -42,7 +42,12 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
 
         $existing = User::query()->where($column, $identity['provider_user_id'])->first();
         if ($existing) {
-            return $existing;
+            return $this->assertSameApp($existing, $roleCode);
+        }
+
+        $linked = $this->linkExistingAccount($identity, $column, $roleCode, $request);
+        if ($linked) {
+            return $linked;
         }
 
         return $this->createUser($identity, $column, $roleCode, $request);
@@ -60,25 +65,101 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
 
         $identity = $this->verifyToken($request->token);
         $column = $this->identityColumn();
+        $role = $this->requestedRole($request);
 
         $user = User::query()->where($column, $identity['provider_user_id'])->first();
         if ($user) {
-            return $user;
+            return $this->assertSameApp($user, $role);
         }
 
-        return $this->createUser(
-            $identity,
-            $column,
-            'personal',
-            new AuthRequest(
-                loginProviderName: $this->providerKey(),
-                token: $request->token,
-                phone: $request->phone,
-                userType: 'personal',
-                preferredLanguage: $request->preferredLanguage,
-                name: $request->name,
-            ),
-        );
+        $linked = $this->linkExistingAccount($identity, $column, $role, $request);
+        if ($linked) {
+            return $linked;
+        }
+
+        if ($this->normalizePhone($request->phone) === null) {
+            throw ApiException::make(
+                'phone_required',
+                app()->getLocale() === 'ar'
+                    ? 'اكتب رقم موبايلك ثم كمّل بجوجل. لو الحساب موجود هترجع نفس بيانات تسجيل الرقم.'
+                    : 'Enter your mobile number, then continue with Google. An existing number returns the same account.',
+                422,
+            );
+        }
+
+        return $this->createUser($identity, $column, $role, $request);
+    }
+
+    /**
+     * Reuse the phone or email account so Google login returns the same user as phone login.
+     *
+     * @param  array{provider_user_id: string, email: ?string, name: ?string}  $identity
+     */
+    private function linkExistingAccount(array $identity, string $column, string $role, AuthRequest $request): ?User
+    {
+        $owner = null;
+        if (! empty($identity['email'])) {
+            $owner = User::query()->whereRaw('LOWER(email) = ?', [strtolower($identity['email'])])->first();
+        }
+
+        if (! $owner) {
+            $phone = $this->normalizePhone($request->phone);
+            if ($phone !== null) {
+                $owner = User::query()
+                    ->whereIn('phone', array_values(array_unique([$phone, '+'.$phone, $request->phone])))
+                    ->first();
+            }
+        }
+
+        if (! $owner) {
+            return null;
+        }
+
+        $this->assertSameApp($owner, $role);
+        if (filled($owner->{$column}) && $owner->{$column} !== $identity['provider_user_id']) {
+            throw ApiException::make('email_taken', 'This account is already linked to another Google user.', 409);
+        }
+
+        $owner->forceFill([
+            $column => $identity['provider_user_id'],
+            'email' => $owner->email ?: ($identity['email'] ?? null),
+            'name' => $owner->name ?: ($identity['name'] ?? $request->name),
+        ])->save();
+
+        return $owner->fresh();
+    }
+
+    private function requestedRole(AuthRequest $request): string
+    {
+        $role = $request->userType ?: 'personal';
+        if (! in_array($role, ['personal', 'store', 'driver'], true)) {
+            throw ApiException::make('user_type_invalid', 'user_type must be personal, store, or driver.', 422);
+        }
+
+        return $role;
+    }
+
+    private function assertSameApp(User $user, string $role): User
+    {
+        $isDriver = (int) $user->user_role_id === UserRole::DRIVER;
+        if ($role === 'driver' && ! $isDriver) {
+            throw ApiException::make('account_not_found', 'This Google account is not a driver account.', 404);
+        }
+        if ($role !== 'driver' && $isDriver) {
+            throw ApiException::make('account_not_found', 'This Google account belongs to the driver app.', 404);
+        }
+
+        return $user;
+    }
+
+    private function normalizePhone(?string $phone): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $phone) ?? '';
+        if (strlen($digits) < 8) {
+            return null;
+        }
+
+        return $digits;
     }
 
     /**
@@ -109,7 +190,7 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
             'invite_code' => InviteCode::generate(),
             'name' => $request->name ?: ($identity['name'] ?? null),
             'email' => $identity['email'] ?: null,
-            'phone' => $request->phone,
+            'phone' => $this->normalizePhone($request->phone) ?? $request->phone,
             $column => $identity['provider_user_id'],
             'user_role_id' => UserRole::idFromCode($roleCode),
             'preferred_language' => $request->preferredLanguage ?: 'en',

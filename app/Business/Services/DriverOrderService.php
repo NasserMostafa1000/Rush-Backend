@@ -39,7 +39,7 @@ class DriverOrderService
         if ($online && ! $profile->canGoOnline()) {
             throw ApiException::make(
                 'driver_not_verified',
-                'Driver must be approved before going online.',
+                __('api.driver_not_verified'),
                 422,
                 ['verification_status' => $profile->verification_status],
             );
@@ -51,7 +51,7 @@ class DriverOrderService
                 ->where('is_current', true)
                 ->first();
             if (! $vehicle) {
-                throw ApiException::make('vehicle_required', 'Add a vehicle before going online.', 422);
+                throw ApiException::make('vehicle_required', __('api.vehicle_required'), 422);
             }
         }
 
@@ -111,21 +111,27 @@ class DriverOrderService
         $orders = $query->get();
 
         // Nearby if ANY pickup (multi-store) is inside the driver's H3 neighborhood.
+        // Without a GPS fix, skip city-wide leakage — return no offers.
         $driverLat = $driver->latitude !== null ? (float) $driver->latitude : null;
         $driverLng = $driver->longitude !== null ? (float) $driver->longitude : null;
-        if ($driverLat !== null && $driverLng !== null) {
-            $cells = array_flip($this->h3->disk($driverLat, $driverLng));
-            $orders = $orders->filter(function (Order $order) use ($cells) {
-                foreach ($order->details as $detail) {
-                    $cell = $this->h3->index((float) $detail->pickup_latitude, (float) $detail->pickup_longitude);
-                    if (isset($cells[$cell])) {
-                        return true;
-                    }
-                }
-
-                return false;
-            })->values();
+        if ($driverLat === null || $driverLng === null) {
+            return [
+                'orders' => [],
+                'is_online' => (bool) $profile->is_online,
+            ];
         }
+
+        $cells = array_flip($this->h3->disk($driverLat, $driverLng));
+        $orders = $orders->filter(function (Order $order) use ($cells) {
+            foreach ($order->details as $detail) {
+                $cell = $this->h3->index((float) $detail->pickup_latitude, (float) $detail->pickup_longitude);
+                if ($cell !== null && isset($cells[$cell])) {
+                    return true;
+                }
+            }
+
+            return false;
+        })->values();
 
         return [
             'orders' => $orders->map(fn (Order $o) => $this->orders->present($o))->values()->all(),
@@ -152,6 +158,10 @@ class DriverOrderService
         $scope = $scope ? strtolower($scope) : null;
         if ($scope === 'active') {
             $query->whereIn('status_id', [OrderStatus::DRIVER_ASSIGNED, OrderStatus::PICKED_UP]);
+        } elseif ($scope === 'completed') {
+            $query->where('status_id', OrderStatus::DELIVERED);
+        } elseif ($scope === 'cancelled') {
+            $query->where('status_id', OrderStatus::CANCELLED);
         } elseif ($scope === 'history') {
             $query->whereIn('status_id', [OrderStatus::DELIVERED, OrderStatus::CANCELLED]);
         }
@@ -361,27 +371,97 @@ class DriverOrderService
     }
 
     /**
-     * Driver earnings dashboard — per-delivery amount is set by admin.
+     * Driver earnings dashboard — supports Today / 7d / Month chart buckets.
      *
      * @return array{earnings: array}
      */
-    public function earnings(User $driver): array
+    public function earnings(User $driver, ?string $period = '7d'): array
     {
         $this->assertDriver($driver);
 
+        $period = strtolower((string) $period);
+        if (! in_array($period, ['today', '7d', 'month'], true)) {
+            $period = '7d';
+        }
+
         $settings = $this->driverEarnings->current();
         $perDelivery = (float) $settings['earnings_per_delivery'];
+        $tz = 'Asia/Dubai';
+        $now = now($tz);
 
-        $delivered = Order::query()
+        [$from, $to, $bucketDays] = match ($period) {
+            'today' => [$now->copy()->startOfDay(), $now->copy()->endOfDay(), 1],
+            'month' => [$now->copy()->startOfMonth(), $now->copy()->endOfDay(), max(1, (int) $now->day)],
+            default => [$now->copy()->subDays(6)->startOfDay(), $now->copy()->endOfDay(), 7],
+        };
+
+        $deliveredAll = Order::query()
             ->where('driver_id', $driver->id)
             ->where('status_id', OrderStatus::DELIVERED);
 
-        $count = (clone $delivered)->count();
-        $tips = (float) (clone $delivered)->sum('tip_amount');
-        // Prefer snapshotted amounts; fall back to current admin rate for legacy rows.
-        $snapshotted = (float) (clone $delivered)->whereNotNull('driver_earning_amount')->sum('driver_earning_amount');
-        $legacyCount = (clone $delivered)->whereNull('driver_earning_amount')->count();
-        $deliveryEarnings = $snapshotted + ($legacyCount * $perDelivery);
+        $countAll = (clone $deliveredAll)->count();
+        $tipsAll = (float) (clone $deliveredAll)->sum('tip_amount');
+        $snapshottedAll = (float) (clone $deliveredAll)->whereNotNull('driver_earning_amount')->sum('driver_earning_amount');
+        $legacyAll = (clone $deliveredAll)->whereNull('driver_earning_amount')->count();
+        $lifetimeNet = $snapshottedAll + ($legacyAll * $perDelivery) + $tipsAll;
+
+        $periodOrders = Order::query()
+            ->where('driver_id', $driver->id)
+            ->where('status_id', OrderStatus::DELIVERED)
+            ->whereRaw('COALESCE(delivered_at, ordered_at, created_at) >= ?', [$from->clone()->utc()])
+            ->whereRaw('COALESCE(delivered_at, ordered_at, created_at) <= ?', [$to->clone()->utc()])
+            ->get(['id', 'driver_earning_amount', 'tip_amount', 'delivered_at', 'ordered_at', 'created_at']);
+
+        $periodTips = 0.0;
+        $periodDelivery = 0.0;
+        $daily = [];
+        for ($i = 0; $i < $bucketDays; $i++) {
+            $day = $from->copy()->addDays($i)->startOfDay();
+            $key = $day->toDateString();
+            $daily[$key] = [
+                'date' => $key,
+                'label' => $period === 'today' ? 'Today' : $day->format('D'),
+                'amount' => 0.0,
+                'trips' => 0,
+            ];
+        }
+
+        foreach ($periodOrders as $order) {
+            $at = ($order->delivered_at ?? $order->ordered_at ?? $order->created_at)?->copy()->timezone($tz);
+            if (! $at) {
+                continue;
+            }
+            $key = $at->toDateString();
+            if (! isset($daily[$key])) {
+                continue;
+            }
+            $earning = $order->driver_earning_amount !== null
+                ? (float) $order->driver_earning_amount
+                : $perDelivery;
+            $tip = (float) ($order->tip_amount ?? 0);
+            $periodDelivery += $earning;
+            $periodTips += $tip;
+            $daily[$key]['amount'] += $earning + $tip;
+            $daily[$key]['trips']++;
+        }
+
+        $series = array_values(array_map(static function (array $row) {
+            return [
+                'date' => $row['date'],
+                'label' => $row['label'],
+                'amount' => number_format($row['amount'], 2, '.', ''),
+                'trips' => $row['trips'],
+            ];
+        }, $daily));
+
+        $periodNet = $periodDelivery + $periodTips;
+        $wallet = $this->wallets->ensureWallet($driver);
+        $available = max(0, round((float) $wallet->balance - (float) $wallet->pending_payout, 2));
+        $withdrawn = (float) \App\Data\Models\DriverPayoutRequest::query()
+            ->where('user_id', $driver->id)
+            ->where('status', \App\Data\Models\DriverPayoutRequest::STATUS_PAID)
+            ->sum('amount');
+
         $active = Order::query()
             ->where('driver_id', $driver->id)
             ->whereIn('status_id', [OrderStatus::DRIVER_ASSIGNED, OrderStatus::PICKED_UP])
@@ -389,13 +469,27 @@ class DriverOrderService
 
         return [
             'earnings' => [
-                'delivered_orders' => $count,
+                'period' => $period,
+                'period_from' => $from->toDateString(),
+                'period_to' => $to->toDateString(),
+                'period_label' => match ($period) {
+                    'today' => strtoupper($now->format('d M Y')).' · NET',
+                    'month' => strtoupper($from->format('d M')).'–'.strtoupper($to->format('d M Y')).' · NET',
+                    default => strtoupper($from->format('d M')).'–'.strtoupper($to->format('d M Y')).' · NET',
+                },
+                'trips' => $periodOrders->count(),
+                'period_net' => number_format($periodNet, 2, '.', ''),
+                'series' => $series,
+                'delivered_orders' => $countAll,
                 'active_orders' => $active,
                 'earnings_per_delivery' => $settings['earnings_per_delivery'],
-                'total_delivery_earnings' => number_format($deliveryEarnings, 2, '.', ''),
-                'total_tips' => number_format($tips, 2, '.', ''),
-                'total_earnings' => number_format($deliveryEarnings + $tips, 2, '.', ''),
-                'currency' => $settings['currency'],
+                'total_delivery_earnings' => number_format($snapshottedAll + ($legacyAll * $perDelivery), 2, '.', ''),
+                'total_tips' => number_format($tipsAll, 2, '.', ''),
+                'total_earnings' => number_format($lifetimeNet, 2, '.', ''),
+                'available_balance' => number_format($available, 2, '.', ''),
+                'withdrawn_amount' => number_format($withdrawn, 2, '.', ''),
+                'pending_payout' => number_format((float) $wallet->pending_payout, 2, '.', ''),
+                'currency' => strtoupper((string) ($settings['currency'] ?? 'AED')),
             ],
         ];
     }
@@ -463,10 +557,10 @@ class DriverOrderService
     {
         $profile = $this->drivers->ensureProfile($driver);
         if (! $profile->canGoOnline()) {
-            throw ApiException::make('driver_not_verified', 'Driver must be approved.', 422);
+            throw ApiException::make('driver_not_verified', __('api.driver_not_verified'), 422);
         }
         if (! $profile->is_online) {
-            throw ApiException::make('driver_offline', 'Go online to receive and accept orders.', 422);
+            throw ApiException::make('driver_offline', __('api.driver_offline'), 422);
         }
 
         return $profile;

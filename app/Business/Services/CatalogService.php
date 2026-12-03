@@ -2,6 +2,7 @@
 
 namespace App\Business\Services;
 
+use App\Business\Cache\SmartCache;
 use App\Business\Exceptions\ApiException;
 use App\Data\Models\DeliveryPreference;
 use App\Data\Models\DeliverySpeed;
@@ -10,17 +11,23 @@ use App\Data\Models\ServiceTransportation;
 
 class CatalogService
 {
+    public function __construct(private readonly SmartCache $cache)
+    {
+    }
+
     /**
      * @return list<array<string, mixed>>
      */
     public function services(): array
     {
-        return Service::query()
-            ->orderBy('id')
-            ->get()
-            ->map(fn (Service $s) => $this->presentService($s))
-            ->values()
-            ->all();
+        return $this->cache->remember(SmartCache::CATALOG_SERVICES, function () {
+            return Service::query()
+                ->orderBy('id')
+                ->get()
+                ->map(fn (Service $s) => $this->presentService($s))
+                ->values()
+                ->all();
+        });
     }
 
     /**
@@ -28,16 +35,18 @@ class CatalogService
      */
     public function deliveryPreferences(): array
     {
-        return DeliveryPreference::query()
-            ->orderBy('id')
-            ->get()
-            ->map(fn (DeliveryPreference $p) => [
-                'id' => (int) $p->id,
-                'code' => $p->code,
-                'label' => $p->label,
-            ])
-            ->values()
-            ->all();
+        return $this->cache->remember(SmartCache::CATALOG_PREFERENCES, function () {
+            return DeliveryPreference::query()
+                ->orderBy('id')
+                ->get()
+                ->map(fn (DeliveryPreference $p) => [
+                    'id' => (int) $p->id,
+                    'code' => $p->code,
+                    'label' => $p->label,
+                ])
+                ->values()
+                ->all();
+        });
     }
 
     /**
@@ -45,16 +54,18 @@ class CatalogService
      */
     public function deliverySpeeds(): array
     {
-        return DeliverySpeed::query()
-            ->orderBy('id')
-            ->get()
-            ->map(fn (DeliverySpeed $s) => [
-                'id' => (int) $s->id,
-                'code' => $s->code,
-                'label' => $s->label,
-            ])
-            ->values()
-            ->all();
+        return $this->cache->remember(SmartCache::CATALOG_SPEEDS, function () {
+            return DeliverySpeed::query()
+                ->orderBy('id')
+                ->get()
+                ->map(fn (DeliverySpeed $s) => [
+                    'id' => (int) $s->id,
+                    'code' => $s->code,
+                    'label' => $s->label,
+                ])
+                ->values()
+                ->all();
+        });
     }
 
     /**
@@ -62,20 +73,22 @@ class CatalogService
      */
     public function transportations(): array
     {
-        return ServiceTransportation::query()
-            ->orderBy('id')
-            ->get()
-            ->map(fn (ServiceTransportation $t) => [
-                'id' => (int) $t->id,
-                'code' => $t->code,
-                'label' => $t->label,
-                'surcharge_price' => $t->surcharge_price !== null
-                    ? (string) $t->surcharge_price
-                    : '0.00',
-                'currency' => strtoupper((string) config('services.stripe.currency', 'aed')),
-            ])
-            ->values()
-            ->all();
+        return $this->cache->remember(SmartCache::CATALOG_TRANSPORTATIONS, function () {
+            return ServiceTransportation::query()
+                ->orderBy('id')
+                ->get()
+                ->map(fn (ServiceTransportation $t) => [
+                    'id' => (int) $t->id,
+                    'code' => $t->code,
+                    'label' => $t->label,
+                    'surcharge_price' => $t->surcharge_price !== null
+                        ? (string) $t->surcharge_price
+                        : '0.00',
+                    'currency' => strtoupper((string) config('services.stripe.currency', 'aed')),
+                ])
+                ->values()
+                ->all();
+        });
     }
 
     /**
@@ -106,7 +119,15 @@ class CatalogService
 
         $service->fill($updates)->save();
 
-        return $this->presentService($service->fresh());
+        $presented = $this->presentService($service->fresh());
+        // Smart update: patch only this service in the warm catalog list.
+        $this->cache->upsertListItem(
+            SmartCache::CATALOG_SERVICES,
+            (int) $presented['id'],
+            $presented,
+        );
+
+        return $presented;
     }
 
     /**

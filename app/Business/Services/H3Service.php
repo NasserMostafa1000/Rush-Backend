@@ -4,7 +4,15 @@ namespace App\Business\Services;
 
 use H3\H3;
 use H3\ValueObject\LatLng;
+use Throwable;
 
+/**
+ * H3 indexing for nearby driver matching.
+ *
+ * ligorikus/h3-php only exposes latLngToCell / cellToLatLng, so neighborhood
+ * disks are built by dense ring sampling around the origin. All public
+ * methods swallow invalid coordinates instead of crashing request cycles.
+ */
 class H3Service
 {
     public function resolution(): int
@@ -18,13 +26,21 @@ class H3Service
     }
 
     /**
-     * Encode lat/lng to H3 hex index string.
+     * Encode lat/lng to H3 hex index string (lowercase hex).
      */
-    public function index(float $lat, float $lng): string
+    public function index(float $lat, float $lng): ?string
     {
-        $cell = H3::latLngToCell(new LatLng($lat, $lng), $this->resolution());
+        if (! $this->isValidLatLng($lat, $lng)) {
+            return null;
+        }
 
-        return dechex($cell);
+        try {
+            $cell = H3::latLngToCell(new LatLng($lat, $lng), $this->resolution());
+
+            return strtolower(dechex($cell));
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**
@@ -35,25 +51,45 @@ class H3Service
     public function disk(float $lat, float $lng, ?int $k = null): array
     {
         $k = $k ?? $this->ringK();
-        $cells = [];
         $origin = $this->index($lat, $lng);
-        $cells[$origin] = true;
+        if ($origin === null) {
+            return [];
+        }
 
+        $cells = [$origin => true];
         if ($k <= 0) {
             return array_keys($cells);
         }
 
-        // Average center-to-center distance ? edge * ?3 for hex grid.
+        // Average center-to-center distance ≈ edge * √3 for hex grid.
         $edgeMeters = $this->approxEdgeLengthMeters($this->resolution());
         $step = $edgeMeters * 1.73205080757;
 
         for ($ring = 1; $ring <= $k; $ring++) {
             $radius = $ring * $step;
-            $samples = max(6 * $ring, 6);
+            // Dense sampling so approximate disks do not miss true neighbors.
+            $samples = max(12 * $ring, 12);
             for ($i = 0; $i < $samples; $i++) {
                 $bearing = (360.0 / $samples) * $i;
                 [$plat, $plng] = $this->destinationPoint($lat, $lng, $bearing, $radius);
-                $cells[$this->index($plat, $plng)] = true;
+                $hex = $this->index($plat, $plng);
+                if ($hex !== null) {
+                    $cells[$hex] = true;
+                }
+            }
+
+            // Mid-ring samples reduce holes between hex centers.
+            $midRadius = $radius - ($step * 0.5);
+            if ($midRadius > 0) {
+                $midSamples = max(6 * $ring, 6);
+                for ($i = 0; $i < $midSamples; $i++) {
+                    $bearing = ((360.0 / $midSamples) * $i) + (180.0 / $midSamples);
+                    [$plat, $plng] = $this->destinationPoint($lat, $lng, $bearing, $midRadius);
+                    $hex = $this->index($plat, $plng);
+                    if ($hex !== null) {
+                        $cells[$hex] = true;
+                    }
+                }
             }
         }
 
@@ -65,6 +101,10 @@ class H3Service
      */
     public function distanceMeters(float $lat1, float $lng1, float $lat2, float $lng2): float
     {
+        if (! $this->isValidLatLng($lat1, $lng1) || ! $this->isValidLatLng($lat2, $lng2)) {
+            return INF;
+        }
+
         $earth = 6371000.0;
         $phi1 = deg2rad($lat1);
         $phi2 = deg2rad($lat2);
@@ -73,6 +113,16 @@ class H3Service
         $a = sin($dPhi / 2) ** 2 + cos($phi1) * cos($phi2) * sin($dLambda / 2) ** 2;
 
         return 2 * $earth * atan2(sqrt($a), sqrt(1 - $a));
+    }
+
+    private function isValidLatLng(float $lat, float $lng): bool
+    {
+        return is_finite($lat)
+            && is_finite($lng)
+            && $lat >= -90.0
+            && $lat <= 90.0
+            && $lng >= -180.0
+            && $lng <= 180.0;
     }
 
     private function approxEdgeLengthMeters(int $resolution): float

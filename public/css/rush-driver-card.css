@@ -1,0 +1,224 @@
+/* Rush Admin — driver profile card (ViewDriver) */
+
+.rush-driver-card {
+    border-radius: 1.25rem;
+    overflow: hidden;
+    background: linear-gradient(145deg, #ffffff 0%, var(--rush-primary-soft) 55%, var(--rush-primary-tint) 100%);
+    border: 1px solid var(--rush-primary-tint);
+    box-shadow: 0 10px 30px rgba(36, 85, 1, 0.08);
+    margin-bottom: 0.25rem;
+}
+
+.rush-driver-card__hero {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    justify-content: space-between;
+    align-items: stretch;
+    padding: 1.35rem 1.4rem 1.1rem;
+}
+
+.rush-driver-card__identity {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    min-width: min(100%, 280px);
+}
+
+.rush-driver-card__avatar-wrap {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.rush-driver-card__avatar {
+    width: 88px;
+    height: 88px;
+    border-radius: 1.15rem;
+    object-fit: cover;
+    border: 3px solid #fff;
+    box-shadow: 0 6px 18px rgba(36, 85, 1, 0.18);
+}
+
+.rush-driver-card__avatar--fallback {
+    display: grid;
+    place-items: center;
+    background: var(--rush-primary);
+    color: #fff;
+    font-weight: 800;
+    font-size: 1.5rem;
+}
+
+.rush-driver-card__online {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    border: 2px solid #fff;
+}
+
+.rush-driver-card__online.is-on { background: #16a34a; }
+.rush-driver-card__online.is-off { background: #a1a1aa; }
+
+.rush-driver-card__eyebrow {
+    margin: 0;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--rush-primary-dark);
+}
+
+.rush-driver-card__name {
+    margin: 0.15rem 0 0.2rem;
+    font-size: 1.55rem;
+    line-height: 1.15;
+    font-weight: 800;
+    color: var(--rush-primary-deep);
+}
+
+.rush-driver-card__phone {
+    margin: 0;
+    font-size: 0.95rem;
+    color: #3f3f46;
+    font-weight: 600;
+}
+
+.rush-driver-card__badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.65rem;
+}
+
+.rush-driver-card__badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: capitalize;
+    background: #fff;
+    color: var(--rush-primary-deep);
+    border: 1px solid var(--rush-primary-tint);
+}
+
+.rush-driver-card__badge--approved { background: #dcfce7; color: #166534; border-color: #86efac; }
+.rush-driver-card__badge--under_review { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+.rush-driver-card__badge--rejected { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+.rush-driver-card__badge--incomplete { background: #f4f4f5; color: #52525b; border-color: #d4d4d8; }
+.rush-driver-card__badge--soft { background: rgba(255,255,255,0.75); }
+
+.rush-driver-card__vehicle {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-width: min(100%, 220px);
+    padding: 0.85rem 1rem;
+    border-radius: 1rem;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(107, 150, 8, 0.28);
+}
+
+.rush-driver-card__vehicle-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 0.9rem;
+    display: grid;
+    place-items: center;
+    background: var(--rush-primary);
+    color: #fff;
+    flex-shrink: 0;
+}
+
+.rush-driver-card__vehicle-icon svg {
+    width: 30px;
+    height: 30px;
+}
+
+.rush-driver-card__vehicle-type {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--rush-primary-dark);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.rush-driver-card__plate {
+    margin: 0.15rem 0 0;
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: var(--rush-primary-deep);
+    letter-spacing: 0.04em;
+}
+
+.rush-driver-card__vehicle-detail {
+    margin: 0.15rem 0 0;
+    font-size: 0.8rem;
+    color: #52525b;
+}
+
+.rush-driver-card__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 0.75rem;
+    padding: 0 1.25rem 1.25rem;
+}
+
+.rush-driver-card__stat {
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(107, 150, 8, 0.18);
+    border-radius: 0.9rem;
+    padding: 0.75rem 0.85rem;
+}
+
+.rush-driver-card__stat-label {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--rush-primary-dark);
+    margin-bottom: 0.25rem;
+}
+
+.rush-driver-card__stat-value {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #18181b;
+    word-break: break-word;
+}
+
+.rush-doc-thumb {
+    border-radius: 0.9rem !important;
+    border: 1px solid var(--rush-primary-tint);
+    object-fit: cover;
+}
+
+.dark .rush-driver-card {
+    background: linear-gradient(145deg, #161b10 0%, #1c2414 60%, #243016 100%);
+    border-color: rgba(107, 150, 8, 0.35);
+}
+
+.dark .rush-driver-card__name,
+.dark .rush-driver-card__plate,
+.dark .rush-driver-card__stat-value {
+    color: #fff;
+}
+
+.dark .rush-driver-card__phone,
+.dark .rush-driver-card__vehicle-detail {
+    color: var(--rush-dark-muted);
+}
+
+.dark .rush-driver-card__vehicle,
+.dark .rush-driver-card__stat,
+.dark .rush-driver-card__badge {
+    background: rgba(14, 18, 10, 0.65);
+    border-color: rgba(107, 150, 8, 0.35);
+    color: #fff;
+}

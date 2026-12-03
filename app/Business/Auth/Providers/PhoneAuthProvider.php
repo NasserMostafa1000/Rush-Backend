@@ -51,12 +51,13 @@ class PhoneAuthProvider implements AuthProviderInterface
             throw ApiException::make('phone_required', 'phone is required for phone login.', 422);
         }
 
-        $this->assertOtpIfRequired($phone, $request->token);
-
+        // Existence before OTP so clients can detect missing accounts without a code.
         $user = User::query()->where('phone', $phone)->first();
         if (! $user) {
             throw ApiException::make('account_not_found', 'No account found for this phone. Register first.', 404);
         }
+
+        $this->assertOtpIfRequired($phone, $request->token);
 
         return $user;
     }

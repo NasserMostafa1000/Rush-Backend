@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Rush API
-  version: 0.8.1
+  version: 0.8.2
   description: |
     Rush location-based backend (Laravel 11 — Presentation / Business / Data).
 
@@ -13,8 +13,17 @@ info:
     **Driver** registration creates a `driver` profile shell (`verification_status=incomplete`);
     complete via `/driver/*` then `POST /driver/submit`. Vehicle type = transportation name/code (`car`|`motorcycle`); backend maps to `service_transportations.id`.
     **Edit Profile** (Figma): `PATCH /auth/profile` (JSON) or `POST /auth/profile` (multipart for `profile_image`).
+    **Password:** `PUT /auth/password` (set/change). Profile includes `has_password`.
     Drivers should send `latitude`/`longitude` on login (and `PATCH /auth/location` while moving).
     Location is stored on `users` with an H3 hex index used for nearby-order fanout.
+
+    ## Verify preferred language (mobile → API)
+    After the customer changes language in the Flutter app:
+    1. `POST /auth/login` with that phone → copy `token`
+    2. Authorize Bearer token in Swagger
+    3. `GET /auth/me` → check `user.preferred_language` (`en` or `ar`)
+    Or call `PATCH /auth/language` with `{ "preferred_language": "ar" }` then `GET /auth/me` again.
+    Admin Filament Customers/Users table also shows **Preferred language**.
 
     ## Order statuses (order_statuses table)
     `pending_payment` → (Stripe webhook) → **`awaiting_driver`** (waiting for driver acceptance) →
@@ -251,7 +260,7 @@ paths:
       parameters:
         - name: scope
           in: query
-          schema: { type: string, enum: [active, history, all] }
+          schema: { type: string, enum: [active, completed, cancelled, history, all] }
       responses:
         '200':
           description: OK
@@ -347,9 +356,13 @@ paths:
   /driver/earnings:
     get:
       tags: [Driver]
-      summary: Driver earnings summary
+      summary: Driver earnings summary (Today / 7d / Month)
       operationId: driverEarnings
       security: [{ sanctum: [] }]
+      parameters:
+        - name: period
+          in: query
+          schema: { type: string, enum: [today, 7d, month], default: 7d }
       responses:
         '200':
           description: OK
@@ -501,6 +514,50 @@ paths:
         '422':
           description: Validation
 
+  /auth/phone/check:
+    post:
+      tags: [Auth]
+      summary: Check whether a phone already has an account (pre-OTP)
+      operationId: authCheckPhone
+      description: |
+        Mobile apps call this on Sign In before sending Firebase OTP.
+        Optionally pass `user_type` so a customer phone is not treated as a driver account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone:
+                  type: string
+                  example: "971501234567"
+                user_type:
+                  type: string
+                  enum: [personal, store, driver]
+            examples:
+              any_role:
+                value:
+                  phone: "971501234567"
+              driver_only:
+                value:
+                  phone: "971508888001"
+                  user_type: driver
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exists]
+                properties:
+                  exists:
+                    type: boolean
+        '422':
+          description: phone_invalid / user_type_invalid
+
   /auth/location:
     patch:
       tags: [Auth]
@@ -535,7 +592,10 @@ paths:
   /auth/me:
     get:
       tags: [Auth]
-      summary: Current user (loyalty + orders counts)
+      summary: Current user (includes preferred_language)
+      description: |
+        Use this after the mobile app changes language to verify the stored value.
+        Look at `user.preferred_language` (`en` | `ar`). Also returns `has_password`, loyalty, and order counts.
       security:
         - bearerAuth: []
       operationId: authMe
@@ -549,6 +609,14 @@ paths:
                 properties:
                   user:
                     $ref: '#/components/schemas/User'
+              example:
+                user:
+                  id: 01JBEXAMPLEULID
+                  name: Demo Person
+                  phone: "971501234567"
+                  preferred_language: ar
+                  has_password: false
+                  user_type: personal
 
   /auth/logout:
     post:
@@ -571,7 +639,11 @@ paths:
   /auth/language:
     patch:
       tags: [Auth]
-      summary: Update preferred language (notifications)
+      summary: Update preferred language (mobile sync)
+      description: |
+        Persists `users.preferred_language`. Flutter calls this when the customer
+        switches EN/AR (home pill or Settings). Verify with `GET /auth/me` afterwards
+        (and in Filament Customers → Preferred language column).
       security:
         - bearerAuth: []
       operationId: authUpdateLanguage
@@ -586,9 +658,125 @@ paths:
                 preferred_language:
                   type: string
                   enum: [en, ar]
+                  description: UI + notification language for this account
+            example:
+              preferred_language: ar
       responses:
         '200':
-          description: OK
+          description: Language updated — response user.preferred_language reflects the new value
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+              example:
+                user:
+                  preferred_language: ar
+                  phone: "971501234567"
+                  user_type: personal
+
+  /auth/password:
+    put:
+      tags: [Auth, Profile]
+      summary: Set or change password
+      description: |
+        If `has_password=false`, send `password` + `password_confirmation` only (first-time set).
+        If `has_password=true`, also send `current_password`.
+      security:
+        - bearerAuth: []
+      operationId: authUpdatePassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, password_confirmation]
+              properties:
+                current_password:
+                  type: string
+                  description: Required when the account already has a password
+                password:
+                  type: string
+                  minLength: 8
+                password_confirmation:
+                  type: string
+                  minLength: 8
+            examples:
+              setFirstPassword:
+                summary: First-time set (no current password)
+                value:
+                  password: secret123
+                  password_confirmation: secret123
+              changePassword:
+                summary: Change existing password
+                value:
+                  current_password: old-pass-1
+                  password: new-pass-1
+                  password_confirmation: new-pass-1
+      responses:
+        '200':
+          description: Password saved; user.has_password becomes true
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          description: current_password_invalid
+        '422':
+          description: current_password_required / password_mismatch / password_too_short
+    patch:
+      tags: [Auth, Profile]
+      summary: Set or change password (alias)
+      operationId: authUpdatePasswordPatch
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, password_confirmation]
+              properties:
+                current_password: { type: string }
+                password: { type: string, minLength: 8 }
+                password_confirmation: { type: string, minLength: 8 }
+      responses:
+        '200':
+          description: Same as PUT /auth/password
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+    post:
+      tags: [Auth, Profile]
+      summary: Set or change password (alias)
+      operationId: authUpdatePasswordPost
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, password_confirmation]
+              properties:
+                current_password: { type: string }
+                password: { type: string, minLength: 8 }
+                password_confirmation: { type: string, minLength: 8 }
+      responses:
+        '200':
+          description: Same as PUT /auth/password
           content:
             application/json:
               schema:
@@ -1464,6 +1652,14 @@ components:
         preferred_language:
           type: string
           enum: [en, ar]
+          example: ar
+          description: |
+            Account UI language. Updated by mobile via `PATCH /auth/language`.
+            Check this field on `GET /auth/me` (or Filament Customers) after the app switches language.
+        has_password:
+          type: boolean
+          example: false
+          description: True when the account has a login password set (phone users often start false)
         os_provider_id:
           type: integer
         auth_provider:

@@ -30,8 +30,7 @@ class DriverOrderOfferCreated implements ShouldBroadcastNow
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('users.'.$this->driver->id),
-            new PrivateChannel('drivers.'.$this->driver->id),
+            new PrivateChannel('drivers.'.$this->driver->public_id),
         ];
     }
 

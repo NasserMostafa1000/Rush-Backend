@@ -3,8 +3,16 @@
 namespace App\Providers;
 
 use App\Business\Auth\Factories\AuthProviderFactory;
+use App\Business\Cache\CacheManager;
+use App\Business\Cache\CacheMetrics;
+use App\Business\Cache\L1Store;
+use App\Business\Cache\SmartCache;
+use App\Business\Presenters\OrderApiPresenter;
+use App\Business\Presenters\UserApiPresenter;
 use App\Business\Services\AuthService;
+use App\Business\Services\CatalogService;
 use App\Business\Services\CloudflareR2Service;
+use App\Business\Services\FileStorageService;
 use App\Business\Services\DriverOrderService;
 use App\Business\Services\DriverService;
 use App\Business\Services\LoyaltyService;
@@ -14,8 +22,17 @@ use App\Business\Services\PaymentService;
 use App\Business\Services\PromoCodeService;
 use App\Business\Services\SavedAddressService;
 use App\Business\Services\StripePaymentGateway;
+use App\Data\Models\DeliveryPreference;
+use App\Data\Models\DeliverySpeed;
+use App\Data\Models\Order;
+use App\Data\Models\Service;
+use App\Data\Models\ServiceTransportation;
+use App\Events\OrderStatusChanged;
 use App\Filament\Support\RushHelp;
 use App\Http\Middleware\SetAdminLocale;
+use App\Listeners\RefreshOrderSmartCache;
+use App\Observers\CatalogCacheObserver;
+use App\Observers\OrderCacheObserver;
 use Filament\Forms\Components\Field;
 use Filament\Tables\Actions\CreateAction;
 use Filament\Tables\Actions\DeleteAction;
@@ -23,6 +40,7 @@ use Filament\Tables\Actions\EditAction;
 use Filament\Tables\Actions\ViewAction;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -30,7 +48,20 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(AuthProviderFactory::class);
+        $this->app->singleton(FileStorageService::class);
         $this->app->singleton(CloudflareR2Service::class);
+        $this->app->singleton(L1Store::class, function () {
+            return new L1Store(
+                (string) config('rush_cache.l1.prefix', 'rush:l1:'),
+                (string) config('rush_cache.l1.driver', 'array'),
+            );
+        });
+        $this->app->singleton(CacheMetrics::class, function () {
+            return new CacheMetrics((bool) config('rush_cache.metrics.enabled', true));
+        });
+        $this->app->singleton(CacheManager::class);
+        $this->app->singleton(SmartCache::class);
+        $this->app->singleton(CatalogService::class);
         $this->app->singleton(DriverService::class);
         $this->app->singleton(DriverOrderService::class);
         $this->app->singleton(StripePaymentGateway::class);
@@ -38,6 +69,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(LoyaltyService::class);
         $this->app->singleton(PromoCodeService::class);
         $this->app->singleton(PaymentService::class);
+        $this->app->singleton(OrderApiPresenter::class);
+        $this->app->singleton(UserApiPresenter::class);
         $this->app->singleton(AuthService::class);
         $this->app->singleton(OrderService::class);
         $this->app->singleton(SavedAddressService::class);
@@ -45,6 +78,15 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::listen(OrderStatusChanged::class, RefreshOrderSmartCache::class);
+
+        $catalogObserver = CatalogCacheObserver::class;
+        Service::observe($catalogObserver);
+        ServiceTransportation::observe($catalogObserver);
+        DeliveryPreference::observe($catalogObserver);
+        DeliverySpeed::observe($catalogObserver);
+        Order::observe(OrderCacheObserver::class);
+
         Field::macro('rushHelp', function (string $en, string $ar) {
             /** @var Field $this */
             return $this->hintIcon(

@@ -36,3 +36,6 @@ _login.json
 _login_out.json
 _emu_req.txt
 
+
+# Firebase Admin SDK service account (server secret — never commit / never ship in apps)
+/storage/app/firebase/*.json

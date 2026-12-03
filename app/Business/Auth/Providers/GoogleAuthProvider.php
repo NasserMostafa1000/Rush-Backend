@@ -3,6 +3,7 @@
 namespace App\Business\Auth\Providers;
 
 use App\Business\Exceptions\ApiException;
+use Illuminate\Support\Facades\Http;
 
 class GoogleAuthProvider extends AbstractSocialAuthProvider
 {
@@ -22,22 +23,35 @@ class GoogleAuthProvider extends AbstractSocialAuthProvider
             return $parsed;
         }
 
-        // Stub until Google client ID + tokeninfo / JWKS verification is wired.
-        // Expected production path: verify Google ID token against audience = GOOGLE_CLIENT_ID.
-        if (config('rush.auth.allow_unsigned_social_tokens')) {
-            $hash = hash('sha256', $token);
-
-            return [
-                'provider_user_id' => 'google_'.$hash,
-                'email' => null,
-                'name' => null,
-            ];
+        $response = Http::timeout(8)->get('https://oauth2.googleapis.com/tokeninfo', [
+            'id_token' => $token,
+        ]);
+        if (! $response->ok()) {
+            throw ApiException::make('token_invalid', 'Google token is invalid.', 401);
         }
 
-        throw ApiException::make(
-            'token_invalid',
-            'Google token verification is not configured. Use a test token (test:{id}:{email}:{name}) in local/testing.',
-            401,
-        );
+        $payload = $response->json();
+        $sub = trim((string) ($payload['sub'] ?? ''));
+        if ($sub === '') {
+            throw ApiException::make('token_invalid', 'Google token is invalid.', 401);
+        }
+
+        $allowed = array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) config('rush.auth.google_client_ids', '')),
+        )));
+        $aud = (string) ($payload['aud'] ?? '');
+        if ($allowed !== [] && ! in_array($aud, $allowed, true)) {
+            throw ApiException::make('token_invalid', 'Google token audience is not allowed.', 401);
+        }
+
+        $emailVerified = filter_var($payload['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $email = $emailVerified ? strtolower(trim((string) ($payload['email'] ?? ''))) : '';
+
+        return [
+            'provider_user_id' => $sub,
+            'email' => $email !== '' ? $email : null,
+            'name' => trim((string) ($payload['name'] ?? '')) ?: null,
+        ];
     }
 }

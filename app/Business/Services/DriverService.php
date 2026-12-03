@@ -2,9 +2,11 @@
 
 namespace App\Business\Services;
 
+use App\Business\Cache\SmartCache;
 use App\Business\Exceptions\ApiException;
 use App\Data\Models\DriverProfile;
 use App\Data\Models\DriverVehicle;
+use App\Data\Models\Order;
 use App\Data\Models\ServiceTransportation;
 use App\Data\Models\User;
 use App\Data\Models\UserRole;
@@ -13,8 +15,12 @@ use Illuminate\Support\Facades\DB;
 
 class DriverService
 {
-    public function __construct(private readonly CloudflareR2Service $r2)
-    {
+    public function __construct(
+        private readonly CloudflareR2Service $r2,
+        private readonly CatalogService $catalog,
+        private readonly SmartCache $cache,
+        private readonly NotificationService $notifications,
+    ) {
     }
 
     public function ensureProfile(User $user): DriverProfile
@@ -73,6 +79,8 @@ class DriverService
             $user->forceFill(['name' => trim((string) $data['name'])])->save();
         }
 
+        $this->cache->invalidateDriverProfile((int) $user->id);
+
         return ['driver' => $this->present($user->fresh())];
     }
 
@@ -88,12 +96,17 @@ class DriverService
     ): array {
         $profile = $this->ensureProfile($user);
         $updates = [];
+        $idDocTouched = false;
 
         if ($nationalIdFront) {
+            $this->r2->delete($profile->national_id_front_path);
             $updates['national_id_front_path'] = $this->r2->upload($nationalIdFront, 'drivers/id');
+            $idDocTouched = true;
         }
         if ($nationalIdBack) {
+            $this->r2->delete($profile->national_id_back_path);
             $updates['national_id_back_path'] = $this->r2->upload($nationalIdBack, 'drivers/id');
+            $idDocTouched = true;
         }
         if ($personalPhoto) {
             $path = $this->r2->upload($personalPhoto, 'drivers/photos');
@@ -110,7 +123,13 @@ class DriverService
             throw ApiException::make('documents_required', 'At least one document file is required.', 422);
         }
 
+        // Mark ID images as draft until the driver finishes registration/submit.
+        if ($idDocTouched && $profile->verification_status === DriverProfile::STATUS_INCOMPLETE) {
+            $updates['id_docs_draft_at'] = now();
+        }
+
         $this->applySensitiveChange($profile, $updates);
+        $this->cache->invalidateDriverProfile((int) $user->id);
 
         return ['driver' => $this->present($user->fresh())];
     }
@@ -171,6 +190,7 @@ class DriverService
 
         $profile = $this->ensureProfile($user);
         $this->applySensitiveChange($profile, []);
+        $this->cache->invalidateDriverProfile((int) $user->id);
 
         return ['driver' => $this->present($user->fresh())];
     }
@@ -194,17 +214,59 @@ class DriverService
         $profile->forceFill([
             'verification_status' => DriverProfile::STATUS_UNDER_REVIEW,
             'submitted_at' => now(),
+            'id_docs_draft_at' => null,
             'verification_note' => null,
         ])->save();
+
+        $this->cache->invalidateDriverProfile((int) $user->id);
+        $this->notifySubmittedForReview($user);
 
         return ['driver' => $this->present($user->fresh())];
     }
 
     /**
+     * Delete abandoned national-ID draft images that were never submitted.
+     *
+     * @return array{purged: int}
+     */
+    public function purgeAbandonedIdDrafts(int $hours = 2): array
+    {
+        $cutoff = now()->subHours(max(1, $hours));
+        $purged = 0;
+
+        DriverProfile::query()
+            ->where('verification_status', DriverProfile::STATUS_INCOMPLETE)
+            ->whereNull('submitted_at')
+            ->whereNotNull('id_docs_draft_at')
+            ->where('id_docs_draft_at', '<=', $cutoff)
+            ->orderBy('id')
+            ->chunkById(100, function ($profiles) use (&$purged): void {
+                foreach ($profiles as $profile) {
+                    /** @var DriverProfile $profile */
+                    $this->r2->delete($profile->national_id_front_path);
+                    $this->r2->delete($profile->national_id_back_path);
+                    $profile->forceFill([
+                        'national_id_front_path' => null,
+                        'national_id_back_path' => null,
+                        'id_docs_draft_at' => null,
+                    ])->save();
+                    $this->cache->invalidateDriverProfile((int) $profile->user_id);
+                    $purged++;
+                }
+            });
+
+        return ['purged' => $purged];
+    }
+
+    /**
      * @return array{driver: array}
      */
-    public function setVerificationStatus(User $driver, string $status, ?string $note = null): array
-    {
+    public function setVerificationStatus(
+        User $driver,
+        string $status,
+        ?string $note = null,
+        ?string $fromStatus = null,
+    ): array {
         $this->assertDriver($driver);
         $status = strtolower(trim($status));
         if (! in_array($status, [DriverProfile::STATUS_APPROVED, DriverProfile::STATUS_REJECTED, DriverProfile::STATUS_UNDER_REVIEW], true)) {
@@ -212,11 +274,22 @@ class DriverService
         }
 
         $profile = $this->ensureProfile($driver);
+        $previous = strtolower(trim((string) ($fromStatus ?? $profile->verification_status)));
         $profile->forceFill([
             'verification_status' => $status,
             'verification_note' => $note,
             'verified_at' => $status === DriverProfile::STATUS_APPROVED ? now() : null,
         ])->save();
+
+        $this->cache->invalidateDriverProfile((int) $driver->id);
+
+        if ($previous !== $status) {
+            if ($status === DriverProfile::STATUS_APPROVED) {
+                $this->notifyApproved($driver);
+            } elseif ($status === DriverProfile::STATUS_REJECTED) {
+                $this->notifyRejected($driver, $note);
+            }
+        }
 
         return ['driver' => $this->present($driver->fresh())];
     }
@@ -224,12 +297,45 @@ class DriverService
     public function present(User $user): array
     {
         $this->assertDriver($user);
+
+        return $this->cache->remember(
+            $this->cache->driverProfileKey((int) $user->id),
+            fn () => $this->presentFresh($user->fresh() ?? $user),
+            $this->cache->manager()->ttlFor('profile'),
+        );
+    }
+
+    /**
+     * Full ratings dashboard for the driver app (avg, histogram, recent comments).
+     *
+     * @return array{ratings: array}
+     */
+    public function ratings(User $user): array
+    {
+        $this->assertDriver($user);
+
+        return [
+            'ratings' => $this->cache->remember(
+                $this->cache->driverRatingsKey((int) $user->id),
+                fn () => $this->buildRatingsPayload((int) $user->id),
+                $this->cache->manager()->ttlFor('profile'),
+            ),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function presentFresh(User $user): array
+    {
         $profile = $this->ensureProfile($user);
         $vehicle = DriverVehicle::query()
             ->with('transportation')
             ->where('user_id', $user->id)
             ->where('is_current', true)
             ->first();
+
+        $ratingStats = $this->ratingStats((int) $user->id);
 
         return [
             'verification_status' => $profile->verification_status,
@@ -256,6 +362,8 @@ class DriverService
             'iban' => $profile->iban,
             'ziina_payment_link' => $profile->ziina_payment_link,
             'service_area' => $profile->service_area,
+            'rating' => $ratingStats['average'],
+            'ratings_count' => $ratingStats['count'],
             'missing_requirements' => $this->missingRequirements($user, $profile),
             'vehicle' => $vehicle ? [
                 'id' => $vehicle->id,
@@ -272,22 +380,131 @@ class DriverService
         ];
     }
 
-    /** @return list<array{id:int,code:string,label:string}> */
+    /**
+     * @return array{average: float|null, count: int}
+     */
+    private function ratingStats(int $driverUserId): array
+    {
+        $row = Order::query()
+            ->where('driver_id', $driverUserId)
+            ->whereNotNull('rating')
+            ->selectRaw('COUNT(*) as cnt, AVG(rating) as avg_rating')
+            ->first();
+
+        $count = (int) ($row->cnt ?? 0);
+        if ($count === 0) {
+            return ['average' => null, 'count' => 0];
+        }
+
+        return [
+            'average' => round((float) $row->avg_rating, 2),
+            'count' => $count,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildRatingsPayload(int $driverUserId): array
+    {
+        $stats = $this->ratingStats($driverUserId);
+        $distribution = [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
+        $rows = Order::query()
+            ->where('driver_id', $driverUserId)
+            ->whereNotNull('rating')
+            ->selectRaw('rating, COUNT(*) as cnt')
+            ->groupBy('rating')
+            ->pluck('cnt', 'rating');
+        foreach ($rows as $star => $cnt) {
+            $s = (int) $star;
+            if (isset($distribution[$s])) {
+                $distribution[$s] = (int) $cnt;
+            }
+        }
+
+        $recent = Order::query()
+            ->with(['user', 'details'])
+            ->where('driver_id', $driverUserId)
+            ->whereNotNull('rating')
+            ->orderByDesc('updated_at')
+            ->limit(20)
+            ->get();
+
+        $appreciate = ['Friendly' => 0, 'On time' => 0, 'Careful' => 0];
+        $feedback = [];
+        foreach ($recent as $order) {
+            $comment = trim((string) ($order->rating_comment ?? ''));
+            $lower = mb_strtolower($comment);
+            if ($lower !== '') {
+                if (str_contains($lower, 'friend') || str_contains($lower, 'polite') || str_contains($lower, 'لطيف')) {
+                    $appreciate['Friendly']++;
+                }
+                if (str_contains($lower, 'time') || str_contains($lower, 'quick') || str_contains($lower, 'fast') || str_contains($lower, 'سريع')) {
+                    $appreciate['On time']++;
+                }
+                if (str_contains($lower, 'care') || str_contains($lower, 'condition') || str_contains($lower, 'perfect') || str_contains($lower, 'حريص')) {
+                    $appreciate['Careful']++;
+                }
+            }
+
+            $customer = $order->user?->name
+                ?: ($order->details->first()?->receiver_name ?? 'Customer');
+            $short = $this->shortCustomerName((string) $customer);
+            $feedback[] = [
+                'order_id' => $order->id,
+                'customer_name' => $short,
+                'rating' => (int) $order->rating,
+                'comment' => $comment !== '' ? $comment : null,
+                'created_at' => optional($order->updated_at ?? $order->delivered_at)?->utc()->toIso8601String(),
+                'verified_delivery' => true,
+            ];
+        }
+
+        $tags = [];
+        foreach ($appreciate as $label => $count) {
+            if ($count > 0) {
+                $tags[] = ['label' => $label, 'count' => $count];
+            }
+        }
+
+        return [
+            'average' => $stats['average'],
+            'count' => $stats['count'],
+            'distribution' => [
+                ['stars' => 5, 'count' => $distribution[5]],
+                ['stars' => 4, 'count' => $distribution[4]],
+                ['stars' => 3, 'count' => $distribution[3]],
+                ['stars' => 2, 'count' => $distribution[2]],
+                ['stars' => 1, 'count' => $distribution[1]],
+            ],
+            'appreciation' => $tags,
+            'recent' => $feedback,
+            'tip' => 'Helpful tip: send an arrival message before ringing the bell. A recent customer asked for a heads-up.',
+        ];
+    }
+
+    private function shortCustomerName(string $name): string
+    {
+        $parts = preg_split('/\s+/', trim($name)) ?: [];
+        if ($parts === [] || $parts[0] === '') {
+            return 'Customer';
+        }
+        if (count($parts) === 1) {
+            return $parts[0];
+        }
+
+        return $parts[0].' '.mb_strtoupper(mb_substr($parts[array_key_last($parts)], 0, 1)).'.';
+    }
+
+    /**
+     * Reuses {@see CatalogService::transportations()} so customer/driver/admin
+     * share one frozen transportation JSON shape.
+     *
+     * @return list<array<string, mixed>>
+     */
     public function listTransportations(): array
     {
-        return ServiceTransportation::query()
-            ->orderBy('id')
-            ->get(['id', 'code', 'label', 'surcharge_price'])
-            ->map(fn (ServiceTransportation $t) => [
-                'id' => (int) $t->id,
-                'code' => $t->code,
-                'label' => $t->label,
-                'surcharge_price' => $t->surcharge_price !== null
-                    ? (string) $t->surcharge_price
-                    : '0.00',
-                'currency' => strtoupper((string) config('services.stripe.currency', 'aed')),
-            ])
-            ->all();
+        return $this->catalog->transportations();
     }
 
     /**
@@ -314,6 +531,7 @@ class DriverService
 
         $row->fill($updates)->save();
 
+        // CatalogCacheObserver also patches transportations; return shape unchanged.
         return [
             'id' => (int) $row->id,
             'code' => $row->code,
@@ -345,6 +563,71 @@ class DriverService
         }
     }
 
+    private function notifySubmittedForReview(User $user): void
+    {
+        try {
+            $this->notifications->push($user, [
+                'title_en' => 'Waiting for approval',
+                'title_ar' => 'في انتظار القبول',
+                'body_en' => 'Your registration is complete and under review. We will send you a notification once you are approved.',
+                'body_ar' => 'تم إكمال تسجيلك وهو قيد المراجعة الآن. سيتم إرسال إشعار لك عند قبول حسابك.',
+                'route' => '/home',
+                'data' => [
+                    'type' => 'driver_under_review',
+                    'category' => 'Documents',
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    private function notifyApproved(User $driver): void
+    {
+        try {
+            $this->notifications->push($driver, [
+                'title_en' => "You're verified",
+                'title_ar' => 'حسابك اتوافق عليه',
+                'body_en' => "Your documents are approved. You're ready to go online.",
+                'body_ar' => 'مستنداتك اتوافقت. تقدر تروح أونلاين.',
+                'route' => '/home',
+                'data' => [
+                    'type' => 'driver_approved',
+                    'category' => 'Documents',
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    private function notifyRejected(User $driver, ?string $note = null): void
+    {
+        $note = trim((string) $note);
+        $bodyEn = $note !== ''
+            ? "Your documents were not approved. Reason: {$note}"
+            : 'Your documents were not approved. Please update your documents and resubmit.';
+        $bodyAr = $note !== ''
+            ? "مستنداتك لم تُقبل. السبب: {$note}"
+            : 'مستنداتك لم تُقبل. حدّث المستندات وأعد الإرسال.';
+
+        try {
+            $this->notifications->push($driver, [
+                'title_en' => 'Verification update',
+                'title_ar' => 'تحديث التحقق',
+                'body_en' => $bodyEn,
+                'body_ar' => $bodyAr,
+                'route' => '/home',
+                'data' => [
+                    'type' => 'driver_rejected',
+                    'category' => 'Documents',
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
     /**
      * @return list<string>
      */
@@ -369,12 +652,7 @@ class DriverService
         if (blank($profile->driving_license_front_path) && blank($user->license_image_path)) {
             $missing[] = 'driving_license_front';
         }
-        if (blank($profile->emergency_contact_name)) {
-            $missing[] = 'emergency_contact_name';
-        }
-        if (blank($profile->emergency_contact_phone)) {
-            $missing[] = 'emergency_contact_phone';
-        }
+        // Emergency contact fields are optional during onboarding.
 
         $vehicle = DriverVehicle::query()
             ->where('user_id', $user->id)

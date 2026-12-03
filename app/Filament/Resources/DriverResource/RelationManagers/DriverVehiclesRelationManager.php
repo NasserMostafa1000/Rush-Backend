@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\DriverResource\RelationManagers;
 
+use App\Data\Models\DriverVehicle;
 use App\Data\Models\ServiceTransportation;
+use App\Filament\Support\DriverAdminPresenter;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -37,31 +39,16 @@ class DriverVehiclesRelationManager extends RelationManager
                 Forms\Components\TextInput::make('model')
                     ->label(__('admin.fields.model'))
                     ->required()
-                    ->maxLength(120)
-                    ->rushHelp('Vehicle model name.', 'موديل المركبة.'),
+                    ->maxLength(120),
                 Forms\Components\TextInput::make('color')
                     ->label(__('admin.fields.color'))
-                    ->maxLength(64)
-                    ->rushHelp('Vehicle color.', 'لون المركبة.'),
+                    ->maxLength(64),
                 Forms\Components\TextInput::make('plate_number')
                     ->label(__('admin.fields.plate_number'))
                     ->required()
-                    ->maxLength(32)
-                    ->rushHelp('License plate number.', 'رقم اللوحة.'),
+                    ->maxLength(32),
                 Forms\Components\Toggle::make('is_current')
-                    ->label(__('admin.fields.current_vehicle'))
-                    ->rushHelp(
-                        'The active vehicle used for matching new order offers.',
-                        'المركبة النشطة المستخدمة لمطابقة عروض الطلبات الجديدة.'
-                    ),
-                Forms\Components\TextInput::make('vehicle_image_path')
-                    ->label(__('admin.fields.vehicle_image_path'))
-                    ->columnSpanFull()
-                    ->rushHelp('R2 path for vehicle photo.', 'مسار R2 لصورة المركبة.'),
-                Forms\Components\TextInput::make('document_path')
-                    ->label(__('admin.fields.document_path'))
-                    ->columnSpanFull()
-                    ->rushHelp('R2 path for vehicle registration document.', 'مسار R2 لوثيقة تسجيل المركبة.'),
+                    ->label(__('admin.fields.current_vehicle')),
             ])
             ->columns(2);
     }
@@ -71,13 +58,25 @@ class DriverVehiclesRelationManager extends RelationManager
         return $table
             ->recordTitleAttribute('plate_number')
             ->columns([
+                Tables\Columns\ImageColumn::make('vehicle_preview')
+                    ->label('')
+                    ->square()
+                    ->size(48)
+                    ->getStateUsing(
+                        fn (DriverVehicle $record): ?string => DriverAdminPresenter::url($record->vehicle_image_path),
+                    ),
                 Tables\Columns\IconColumn::make('is_current')->boolean()->label(__('admin.fields.current')),
                 Tables\Columns\TextColumn::make('transportation.label')->label(__('admin.fields.type'))->badge(),
                 Tables\Columns\TextColumn::make('model')->label(__('admin.fields.model'))->searchable(),
                 Tables\Columns\TextColumn::make('color')->label(__('admin.fields.color')),
-                Tables\Columns\TextColumn::make('plate_number')->label(__('admin.fields.plate_number'))->searchable(),
-                Tables\Columns\TextColumn::make('vehicle_image_path')->label(__('admin.fields.vehicle_image_path'))->limit(20)->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make('document_path')->label(__('admin.fields.document_path'))->limit(20)->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('plate_number')->label(__('admin.fields.plate_number'))->searchable()->badge()->color('primary'),
+                Tables\Columns\ImageColumn::make('document_preview')
+                    ->label(__('admin.fields.document_path'))
+                    ->square()
+                    ->size(48)
+                    ->getStateUsing(
+                        fn (DriverVehicle $record): ?string => DriverAdminPresenter::url($record->document_path),
+                    ),
                 Tables\Columns\TextColumn::make('created_at')->label(__('admin.fields.created_at'))->dateTime()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([

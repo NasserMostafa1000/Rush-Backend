@@ -15,7 +15,7 @@ class DeviceTokenController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'token' => ['required', 'string', 'max:512'],
+            'token' => ['required', 'string', 'max:4096'],
             'platform' => ['nullable', 'string', 'in:ios,android,web'],
             'device_name' => ['nullable', 'string', 'max:120'],
         ]);
@@ -29,7 +29,7 @@ class DeviceTokenController extends Controller
     public function destroy(Request $request)
     {
         $data = $request->validate([
-            'token' => ['required', 'string', 'max:512'],
+            'token' => ['required', 'string', 'max:4096'],
         ]);
 
         return response()->json(

@@ -8,6 +8,7 @@ use App\Data\Models\Order;
 use App\Data\Models\OrderStatus;
 use App\Data\Models\User;
 use App\Events\DriverLocationUpdated;
+use Illuminate\Support\Facades\Cache;
 
 class LocationService
 {
@@ -27,6 +28,9 @@ class LocationService
         }
 
         $h3Index = $this->h3->index($latitude, $longitude);
+        if ($h3Index === null) {
+            throw ApiException::make('location_invalid', 'Could not compute H3 index for this location.', 422);
+        }
 
         $user->forceFill([
             'latitude' => $latitude,
@@ -44,15 +48,9 @@ class LocationService
                 ],
             );
 
-            // Broadcast live location to customers of active assigned orders.
-            $activeOrders = Order::query()
-                ->where('driver_id', $user->id)
-                ->whereIn('status_id', [OrderStatus::DRIVER_ASSIGNED, OrderStatus::PICKED_UP])
-                ->get();
-
-            foreach ($activeOrders as $order) {
-                event(new DriverLocationUpdated($order, $user, $latitude, $longitude));
-            }
+            // Broadcast only for active trips, throttled to protect the server
+            // when thousands of captains report GPS concurrently.
+            $this->broadcastThrottledLocation($user, $latitude, $longitude);
         }
 
         return $this->present($user->fresh());
@@ -69,5 +67,27 @@ class LocationService
             'h3_index' => $user->h3_index,
             'location_updated_at' => optional($user->location_updated_at)?->toIso8601String(),
         ];
+    }
+
+    /**
+     * Fan out GPS only to customers of THIS driver's active trips, at most
+     * once every few seconds — keeps websockets healthy under heavy load.
+     */
+    private function broadcastThrottledLocation(User $user, float $latitude, float $longitude): void
+    {
+        $throttleKey = 'rush:driver-loc-broadcast:'.$user->id;
+        if (! Cache::add($throttleKey, 1, now()->addSeconds(4))) {
+            return;
+        }
+
+        $activeOrders = Order::query()
+            ->where('driver_id', $user->id)
+            ->whereIn('status_id', [OrderStatus::DRIVER_ASSIGNED, OrderStatus::PICKED_UP])
+            ->limit(5)
+            ->get(['id', 'user_id', 'driver_id', 'status_id']);
+
+        foreach ($activeOrders as $order) {
+            event(new DriverLocationUpdated($order, $user, $latitude, $longitude));
+        }
     }
 }

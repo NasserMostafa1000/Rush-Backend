@@ -2,6 +2,7 @@
 
 namespace App\Presentation\Http\Controllers\Api\Auth;
 
+use App\Business\Exceptions\ApiError;
 use App\Business\Services\AuthService;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -31,17 +32,19 @@ class AuthController extends Controller
         $userType = $data['user_type'] ?? 'personal';
 
         if ($provider === 'phone' && empty($data['phone'])) {
-            return response()->json([
-                'message' => 'phone is required for phone registration.',
-                'code' => 'phone_required',
-            ], 422);
+            return ApiError::response(
+                'phone is required for phone registration.',
+                'phone_required',
+                422,
+            );
         }
 
         if (in_array($provider, ['google', 'apple'], true) && empty($data['token'])) {
-            return response()->json([
-                'message' => 'token is required for '.$provider.' registration.',
-                'code' => 'token_required',
-            ], 422);
+            return ApiError::response(
+                'token is required for '.$provider.' registration.',
+                'token_required',
+                422,
+            );
         }
 
         $payload = $this->auth->register(
@@ -66,6 +69,7 @@ class AuthController extends Controller
             'login_provider_name' => ['required', 'string', 'in:google,apple,phone'],
             'token' => ['nullable', 'string'],
             'phone' => ['nullable', 'string', 'max:32'],
+            'user_type' => ['nullable', 'string', 'in:personal,store,driver'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
@@ -77,6 +81,23 @@ class AuthController extends Controller
                 $data['phone'] ?? null,
                 isset($data['latitude']) ? (float) $data['latitude'] : null,
                 isset($data['longitude']) ? (float) $data['longitude'] : null,
+                $data['user_type'] ?? null,
+            )
+        );
+    }
+
+    /** Pre-OTP: whether a phone already has an account (optionally filtered by role). */
+    public function checkPhone(Request $request)
+    {
+        $data = $request->validate([
+            'phone' => ['required', 'string', 'max:32'],
+            'user_type' => ['nullable', 'string', 'in:personal,store,driver'],
+        ]);
+
+        return response()->json(
+            $this->auth->checkPhone(
+                $data['phone'],
+                $data['user_type'] ?? null,
             )
         );
     }
