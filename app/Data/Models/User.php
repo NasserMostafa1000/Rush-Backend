@@ -35,6 +35,13 @@ class User extends Authenticatable implements FilamentUser
         });
     }
 
+    /** Orders this driver is carrying right now; having one makes them unavailable. */
+    public function activeDriverOrders(): HasMany
+    {
+        return $this->hasMany(Order::class, 'driver_id')
+            ->whereIn('status_id', [OrderStatus::DRIVER_ASSIGNED, OrderStatus::PICKED_UP]);
+    }
+
     protected static function newFactory(): UserFactory
     {
         return UserFactory::new();

@@ -3,6 +3,7 @@
 namespace App\Business\Services\Concerns;
 
 use App\Business\Exceptions\ApiException;
+use App\Data\Models\DriverProfile;
 use App\Data\Models\Order;
 use App\Data\Models\OrderDriverDecline;
 use App\Data\Models\OrderStatus;
@@ -26,6 +27,12 @@ trait HandlesDriverTrip
         $this->assertOnlineApproved($driver);
 
         $order = DB::transaction(function () use ($driver, $orderId) {
+            // Lock the driver so two taps cannot take two orders at once.
+            DriverProfile::query()->where('user_id', $driver->id)->lockForUpdate()->first();
+            if ($driver->activeDriverOrders()->exists()) {
+                throw ApiException::make('driver_busy', __('api.driver_busy'), 409);
+            }
+
             $order = Order::query()
                 ->where('id', strtoupper($orderId))
                 ->lockForUpdate()

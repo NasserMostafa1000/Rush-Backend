@@ -40,6 +40,7 @@ final class DriverTableSchema
                     ->color(fn (?string $state): string => DriverAdminPresenter::statusBadgeColor($state)),
                 Tables\Columns\IconColumn::make('driverProfile.is_online')
                     ->label(__('admin.fields.online'))
+                    ->state(fn (User $record): bool => (bool) $record->driverProfile?->is_online && ! $record->activeDriverOrders()->exists())
                     ->boolean(),
                 Tables\Columns\TextColumn::make('current_vehicle')
                     ->label(__('admin.fields.vehicle_type'))
@@ -82,8 +83,8 @@ final class DriverTableSchema
                 Tables\Filters\TernaryFilter::make('is_online')
                     ->label(__('admin.fields.online'))
                     ->queries(
-                        true: fn (Builder $query) => $query->whereHas('driverProfile', fn (Builder $q) => $q->where('is_online', true)),
-                        false: fn (Builder $query) => $query->whereHas('driverProfile', fn (Builder $q) => $q->where('is_online', false)),
+                        true: fn (Builder $query) => $query->whereDoesntHave('activeDriverOrders')->whereHas('driverProfile', fn (Builder $q) => $q->where('is_online', true)),
+                        false: fn (Builder $query) => $query->where(fn (Builder $q) => $q->whereHas('activeDriverOrders')->orWhereHas('driverProfile', fn (Builder $p) => $p->where('is_online', false))),
                     ),
                 Tables\Filters\SelectFilter::make('vehicle_type')
                     ->label(__('admin.fields.vehicle_type'))

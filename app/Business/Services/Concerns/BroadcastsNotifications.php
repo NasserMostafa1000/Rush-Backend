@@ -81,6 +81,7 @@ trait BroadcastsNotifications
      * - H3 disk around every pickup (multi-store)
      * - verification_status = approved
      * - is_online = true  ← inactive/offline drivers NEVER get offers
+     * - not carrying another order
      * - current vehicle matches order transportation
      */
     public function notifyApprovedDriversNewOrder(Order $order): int
@@ -134,6 +135,7 @@ trait BroadcastsNotifications
                 $q->where('verification_status', DriverProfile::STATUS_APPROVED)
                     ->where('is_online', true);
             })
+            ->whereDoesntHave('activeDriverOrders')
             ->whereHas('driverVehicles', function ($q) use ($transportationIds) {
                 $q->where('is_current', true)
                     ->whereIn('service_transportation_id', $transportationIds);

@@ -50,6 +50,10 @@ class DriverOrderService
             );
         }
 
+        if ($online && $driver->activeDriverOrders()->exists()) {
+            throw ApiException::make('driver_busy', __('api.driver_busy'), 409);
+        }
+
         if ($online) {
             $vehicle = DriverVehicle::query()
                 ->where('user_id', $driver->id)
@@ -91,6 +95,10 @@ class DriverOrderService
     public function available(User $driver): array
     {
         $profile = $this->assertOnlineApproved($driver);
+        if ($driver->activeDriverOrders()->exists()) {
+            return ['orders' => [], 'is_online' => false];
+        }
+
         $transportationId = $this->currentTransportationId($driver);
 
         $query = Order::query()

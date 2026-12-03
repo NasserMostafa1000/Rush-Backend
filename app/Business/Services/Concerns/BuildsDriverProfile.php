@@ -16,11 +16,19 @@ trait BuildsDriverProfile
     {
         $this->assertDriver($user);
 
-        return $this->cache->remember(
+        $profile = $this->cache->remember(
             $this->cache->driverProfileKey((int) $user->id),
             fn () => $this->presentFresh($user->fresh() ?? $user),
             $this->cache->manager()->ttlFor('profile'),
         );
+
+        // Never cached: a driver on an order is offline until it ends.
+        $busy = $user->activeDriverOrders()->exists();
+
+        return array_merge($profile, [
+            'has_active_order' => $busy,
+            'is_online' => $profile['is_online'] && ! $busy,
+        ]);
     }
 
     /**

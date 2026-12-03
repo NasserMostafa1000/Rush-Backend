@@ -49,6 +49,7 @@ class StatsOverview extends BaseWidget
 
         $onlineDrivers = DriverProfile::query()
             ->where('is_online', true)
+            ->whereDoesntHave('user.activeDriverOrders')
             ->where('verification_status', DriverProfile::STATUS_APPROVED)
             ->count();
         $pendingVerification = DriverProfile::query()
