@@ -2,12 +2,12 @@
 
 namespace App\Filament\Resources;
 
-use App\Filament\Concerns\HasTranslatedNavigation;
-
 use App\Business\Support\InviteCode;
+
 use App\Data\Models\OsProvider;
 use App\Data\Models\User;
 use App\Data\Models\UserRole;
+use App\Filament\Concerns\HasTranslatedNavigation;
 use App\Filament\Resources\CustomerResource\Pages;
 use App\Filament\Support\UserResourceSchema;
 use Filament\Forms\Form;

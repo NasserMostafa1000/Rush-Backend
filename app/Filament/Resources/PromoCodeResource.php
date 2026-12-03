@@ -2,9 +2,9 @@
 
 namespace App\Filament\Resources;
 
-use App\Filament\Concerns\HasTranslatedNavigation;
-
 use App\Data\Models\PromoCode;
+
+use App\Filament\Concerns\HasTranslatedNavigation;
 use App\Filament\Resources\PromoCodeResource\Pages;
 use Filament\Forms;
 use Filament\Forms\Form;

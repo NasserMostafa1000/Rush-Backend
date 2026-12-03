@@ -2,9 +2,9 @@
 
 namespace App\Filament\Resources;
 
-use App\Filament\Concerns\HasTranslatedNavigation;
-
 use App\Data\Models\Payment;
+
+use App\Filament\Concerns\HasTranslatedNavigation;
 use App\Filament\Resources\PaymentResource\Pages;
 use Filament\Forms;
 use Filament\Forms\Form;

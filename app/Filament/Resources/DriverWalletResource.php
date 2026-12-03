@@ -2,9 +2,9 @@
 
 namespace App\Filament\Resources;
 
-use App\Filament\Concerns\HasTranslatedNavigation;
-
 use App\Data\Models\DriverWallet;
+
+use App\Filament\Concerns\HasTranslatedNavigation;
 use App\Filament\Resources\DriverWalletResource\Pages;
 use Filament\Forms;
 use Filament\Forms\Form;

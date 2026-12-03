@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Business\Cache\CacheManager;
-use App\Business\Cache\SmartCache;
 use App\Business\Services\CatalogService;
 use App\Business\Services\LegalContentService;
 use App\Business\Services\LoyaltyService;

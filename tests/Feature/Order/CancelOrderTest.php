@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Order;
 
-use App\Business\Services\PaymentService;
 use App\Data\Models\Order;
 use App\Data\Models\OrderStatus;
 use App\Data\Models\Payment;

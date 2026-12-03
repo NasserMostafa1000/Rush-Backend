@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\DriverResource\Pages;
 
 use App\Business\Services\DriverService;
-use App\Data\Models\DriverProfile;
 use App\Data\Models\User;
 use App\Data\Models\UserRole;
 use App\Filament\Resources\DriverResource;
