@@ -39,11 +39,8 @@ class AuthService
         ?UploadedFile $licenseImage = null,
         ?float $latitude = null,
         ?float $longitude = null,
+        ?string $licenseNumber = null,
     ): array {
-        $licensePath = $licenseImage
-            ? $this->r2->upload($licenseImage, 'licenses')
-            : null;
-
         $request = new AuthRequest(
             loginProviderName: $loginProviderName,
             token: $token,
@@ -52,7 +49,6 @@ class AuthService
             preferredLanguage: $preferredLanguage,
             name: $name,
             inviteCode: $inviteCode,
-            licenseImagePath: $licensePath,
         );
 
         $user = $this->factory->make($loginProviderName)->register($request);
@@ -62,16 +58,22 @@ class AuthService
         if (
             $user->wasRecentlyCreated
             && $userType === 'store'
-            && blank($licensePath)
+            && ! $licenseImage
             && config('rush.auth.store_license_required')
         ) {
             $user->delete();
             throw ApiException::make('license_required', 'license_image is required for store/company registration.', 422);
         }
 
-        // Persist R2 object key on the user row for store (and any upload).
-        if ($licensePath) {
-            $user->forceFill(['license_image_path' => $licensePath])->save();
+        // Store the file only after the provider has verified the identity above.
+        $licensePath = $licenseImage
+            ? $this->r2->upload($licenseImage, 'licenses', $user->id)
+            : null;
+        if ($licensePath || filled($licenseNumber)) {
+            $user->forceFill(array_filter([
+                'license_image_path' => $licensePath,
+                'license_number' => filled($licenseNumber) ? trim($licenseNumber) : null,
+            ]))->save();
         }
 
         $this->finalizeNewUser($user, $inviteCode, $licensePath);

@@ -41,7 +41,8 @@ class GoogleAuthProvider extends AbstractSocialAuthProvider
             explode(',', (string) config('rush.auth.google_client_ids', '')),
         )));
         $aud = (string) ($payload['aud'] ?? '');
-        if ($allowed !== [] && ! in_array($aud, $allowed, true)) {
+        $openToAnyApp = $allowed === [] && config('rush.auth.allow_unsigned_social_tokens');
+        if (! $openToAnyApp && ! in_array($aud, $allowed, true)) {
             throw ApiException::make('token_invalid', 'Google token audience is not allowed.', 401);
         }
 

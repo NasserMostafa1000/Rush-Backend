@@ -3,9 +3,10 @@
 namespace App\Filament\Resources;
 
 use App\Data\Models\SupportTicket;
-
 use App\Filament\Concerns\HasTranslatedNavigation;
+
 use App\Filament\Resources\SupportTicketResource\Pages;
+use App\Filament\Support\UploadPreview;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -80,10 +81,10 @@ class SupportTicketResource extends Resource
                 ->rows(3)
                 ->columnSpanFull()
                 ->rushHelp('Internal admin notes / reply context.', 'ملاحظات الأدمن الداخلية / سياق الرد.'),
-            Forms\Components\TextInput::make('attachment_path')
-                ->disabled()
+            Forms\Components\Placeholder::make('attachment_preview')
+                ->label(__('admin.fields.attachment'))
                 ->columnSpanFull()
-                ->rushHelp('R2 path of any attached file.', 'مسار R2 لأي مرفق.'),
+                ->content(fn (?SupportTicket $record) => UploadPreview::html($record?->attachment_path, __('admin.fields.attachment'), __('admin.no_file'))),
             Forms\Components\DateTimePicker::make('resolved_at')
                 ->rushHelp('When the ticket was resolved/closed.', 'متى تم حل أو إغلاق التذكرة.'),
         ])->columns(2);

@@ -14,17 +14,21 @@ return [
     ],
 
     'auth' => [
-        // When true, non-test Google/Apple tokens are accepted as opaque hashes (local only).
-        'allow_unsigned_social_tokens' => (bool) env('RUSH_ALLOW_UNSIGNED_SOCIAL_TOKENS', env('APP_ENV') !== 'production'),
-        // Comma-separated Google OAuth client IDs. Empty accepts any token Google verifies.
+        // Accepts test: tokens and unverified Apple tokens. Always off in production.
+        'allow_unsigned_social_tokens' => env('APP_ENV') !== 'production'
+            && (bool) env('RUSH_ALLOW_UNSIGNED_SOCIAL_TOKENS', true),
+        // Comma-separated Google OAuth client IDs. Required in production.
         'google_client_ids' => env('GOOGLE_CLIENT_IDS', ''),
 
-        // Require OTP in `token` for phone register/login.
-        'phone_otp_required' => (bool) env('RUSH_PHONE_OTP_REQUIRED', false),
+        // Require a Firebase ID token in `token` for phone register/login. Always on in production.
+        'phone_otp_required' => env('APP_ENV') === 'production'
+            || (bool) env('RUSH_PHONE_OTP_REQUIRED', false),
 
-        // Demo OTP accepted when phone_otp_required=true (also last-2-digits×2 works).
-        // Mobile demo OTP UI uses 123456; keep backend demo in sync when OTP is enabled.
-        'phone_otp_demo' => env('RUSH_PHONE_OTP_DEMO', '123456'),
+        // Firebase project whose phone-auth ID tokens are accepted.
+        'firebase_project_id' => env('FIREBASE_PROJECT_ID', 'rush-app-b639b'),
+
+        // Fixed demo code for local work. Always off in production.
+        'phone_otp_demo' => env('APP_ENV') === 'production' ? null : env('RUSH_PHONE_OTP_DEMO', '123456'),
 
         // Store registration license upload. Mobile JSON register does not send a file yet,
         // so keep this false unless you enforce multipart license uploads.

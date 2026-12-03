@@ -14,9 +14,9 @@ class CloudflareR2Service
     {
     }
 
-    public function upload(UploadedFile $file, string $folder): string
+    public function upload(UploadedFile $file, string $folder, ?int $uploadedBy = null): string
     {
-        return $this->files->upload($file, $folder);
+        return $this->files->upload($file, $folder, $uploadedBy);
     }
 
     public function url(?string $relativePath): ?string

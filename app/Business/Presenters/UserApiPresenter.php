@@ -69,6 +69,7 @@ class UserApiPresenter
             ]),
             'orders_count' => $ordersCount,
             'completed_orders_count' => $completedOrders,
+            'license_number' => $user->license_number,
             'license_image_path' => $user->license_image_path,
             'license_image_url' => $this->r2->url($user->license_image_path),
             'profile_image_path' => $photoPath,

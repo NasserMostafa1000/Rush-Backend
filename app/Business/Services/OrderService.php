@@ -83,7 +83,7 @@ class OrderService
 
         $invoicePath = null;
         if ($serviceId === Service::PERSONAL_SHOPPING && $invoiceImage) {
-            $invoicePath = $this->r2->upload($invoiceImage, 'invoices');
+            $invoicePath = $this->r2->upload($invoiceImage, 'invoices', $user->id);
         }
 
         $result = DB::transaction(function () use (

@@ -4,6 +4,7 @@ namespace App\Business\Auth\Providers;
 
 use App\Business\Auth\Contracts\AuthProviderInterface;
 use App\Business\Auth\DTO\AuthRequest;
+use App\Business\Auth\FirebaseTokenVerifier;
 use App\Business\Exceptions\ApiException;
 use App\Business\Support\InviteCode;
 use App\Data\Models\OsProvider;
@@ -13,6 +14,10 @@ use Illuminate\Support\Str;
 
 class PhoneAuthProvider implements AuthProviderInterface
 {
+    public function __construct(private readonly FirebaseTokenVerifier $firebase)
+    {
+    }
+
     public function register(AuthRequest $request): User
     {
         $phone = $this->normalizePhone($request->phone);
@@ -86,12 +91,14 @@ class PhoneAuthProvider implements AuthProviderInterface
             throw ApiException::make('otp_required', 'OTP (token) is required for phone auth.', 422);
         }
 
-        $expected = config('rush.auth.phone_otp_demo');
-        if ($expected && ! hash_equals((string) $expected, $otp)) {
-            $fallback = str_repeat(substr($phone, -2), 2);
-            if (! hash_equals($fallback, $otp)) {
-                throw ApiException::make('otp_invalid', 'Invalid OTP.', 401);
-            }
+        // Fixed demo code for local work only; config disables it in production.
+        $demo = config('rush.auth.phone_otp_demo');
+        if ($demo && hash_equals((string) $demo, $otp)) {
+            return;
+        }
+
+        if (! hash_equals($phone, $this->firebase->verifiedPhone($otp))) {
+            throw ApiException::make('otp_invalid', 'Phone verification failed. Request a new code.', 401);
         }
     }
 }

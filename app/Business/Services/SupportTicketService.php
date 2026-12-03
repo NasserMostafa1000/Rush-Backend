@@ -67,7 +67,7 @@ class SupportTicketService
 
         $path = null;
         if ($attachment !== null) {
-            $path = $this->r2->upload($attachment, 'support');
+            $path = $this->r2->upload($attachment, 'support', $user->id);
         }
 
         $ticket = SupportTicket::query()->create([

@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\OrderResource\RelationManagers;
 
+use App\Data\Models\OrderDetail;
+use App\Filament\Support\UploadPreview;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -44,6 +46,10 @@ class DetailsRelationManager extends RelationManager
                 ->rushHelp('Expected shopping cart value (AED).', 'قيمة المشتريات المتوقعة بالدرهم.'),
             Forms\Components\Toggle::make('is_already_paid')
                 ->rushHelp('Whether the store purchase is already paid.', 'هل تم دفع فاتورة المتجر مسبقًا.'),
+            Forms\Components\Placeholder::make('invoice_preview')
+                ->label(__('admin.fields.invoice'))
+                ->columnSpanFull()
+                ->content(fn (?OrderDetail $record) => UploadPreview::html($record?->invoice_image_path, __('admin.fields.invoice'), __('admin.no_file'))),
             Forms\Components\TextInput::make('pickup_latitude')->numeric()
                 ->rushHelp('Pickup GPS latitude.', 'خط عرض الاستلام.'),
             Forms\Components\TextInput::make('pickup_longitude')->numeric()
@@ -65,6 +71,11 @@ class DetailsRelationManager extends RelationManager
             ->columns([
                 Tables\Columns\TextColumn::make('id')->label(__('admin.fields.id'))->limit(10)->toggleable(),
                 Tables\Columns\TextColumn::make('store_name')->label(__('admin.fields.store_name'))->searchable(),
+                Tables\Columns\ImageColumn::make('invoice_image_path')
+                    ->label(__('admin.fields.invoice'))
+                    ->getStateUsing(fn (OrderDetail $record): ?string => UploadPreview::url($record->invoice_image_path))
+                    ->url(fn (OrderDetail $record): ?string => UploadPreview::url($record->invoice_image_path), shouldOpenInNewTab: true)
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('transportation.label')->label(__('admin.fields.vehicle'))->badge(),
                 Tables\Columns\TextColumn::make('deliverySpeed.label')->label(__('admin.fields.speed'))->toggleable(),
                 Tables\Columns\TextColumn::make('deliveryPreference.label')->label(__('admin.fields.preference'))->toggleable(isToggledHiddenByDefault: true),

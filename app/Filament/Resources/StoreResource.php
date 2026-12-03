@@ -3,12 +3,12 @@
 namespace App\Filament\Resources;
 
 use App\Business\Support\InviteCode;
-
 use App\Data\Models\OsProvider;
 use App\Data\Models\User;
 use App\Data\Models\UserRole;
 use App\Filament\Concerns\HasTranslatedNavigation;
 use App\Filament\Resources\StoreResource\Pages;
+use App\Filament\Support\UploadPreview;
 use App\Filament\Support\UserResourceSchema;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -16,6 +16,7 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
 class StoreResource extends Resource
@@ -67,13 +68,12 @@ class StoreResource extends Resource
             ...UserResourceSchema::formSchema(includeRole: false),
             Forms\Components\Section::make(__('admin.sections.store_license'))
                 ->schema([
-                    Forms\Components\TextInput::make('license_image_path')
-                        ->label(__('admin.fields.license_image_path'))
-                        ->columnSpanFull()
-                        ->rushHelp(
-                            'R2 path of the store trade license image (required on store signup).',
-                            'مسار R2 لصورة الرخصة التجارية للمتجر (مطلوبة عند تسجيل المتجر).'
-                        ),
+                    Forms\Components\TextInput::make('license_number')
+                        ->label(__('admin.fields.license_number'))
+                        ->maxLength(60),
+                    Forms\Components\Placeholder::make('license_preview')
+                        ->label(__('admin.fields.license'))
+                        ->content(fn (?User $record): HtmlString|string => UploadPreview::html($record?->license_image_path, __('admin.fields.license'), __('admin.license_missing'))),
                 ]),
         ]);
     }
@@ -83,9 +83,14 @@ class StoreResource extends Resource
         return $table
             ->columns([
                 ...UserResourceSchema::tableColumns(showRole: false),
-                Tables\Columns\TextColumn::make('license_image_path')
+                Tables\Columns\ImageColumn::make('license_image_path')
                     ->label(__('admin.fields.license'))
-                    ->limit(24)
+                    ->getStateUsing(fn (User $record): ?string => UploadPreview::url($record->license_image_path))
+                    ->url(fn (User $record): ?string => UploadPreview::url($record->license_image_path), shouldOpenInNewTab: true)
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('license_number')
+                    ->label(__('admin.fields.license_number'))
+                    ->searchable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('orders_count')
                     ->counts('orders')

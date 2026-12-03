@@ -23,6 +23,7 @@ class AuthController extends Controller
             'preferred_language' => ['nullable', 'string', 'in:en,ar'],
             'name' => ['nullable', 'string', 'max:120'],
             'invite_code' => ['nullable', 'string', 'max:16'],
+            'license_number' => ['nullable', 'string', 'max:60'],
             'license_image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
@@ -58,6 +59,7 @@ class AuthController extends Controller
             $request->file('license_image'),
             isset($data['latitude']) ? (float) $data['latitude'] : null,
             isset($data['longitude']) ? (float) $data['longitude'] : null,
+            $data['license_number'] ?? null,
         );
 
         return response()->json($payload, 201);

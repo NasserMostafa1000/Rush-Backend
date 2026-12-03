@@ -74,7 +74,8 @@ class FileStorageService
             throw ApiException::make('upload_folder_required', 'Upload folder is required.', 422);
         }
 
-        $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
+        // Content decides the extension: a client-chosen one could be served as HTML.
+        $ext = strtolower($file->extension() ?: 'bin');
         $filename = Str::ulid().'.'.$ext;
         $relativeInsideRoot = $folder.'/'.$filename;
         $root = $this->root();

@@ -91,6 +91,9 @@ return [
         'has_gps' => 'Has GPS',
         'orders_count' => 'Orders',
         'license' => 'License',
+        'attachment' => 'Attachment',
+        'invoice' => 'Invoice',
+        'license_number' => 'License number',
         'license_image_path' => 'License image path (R2)',
         'verification' => 'Verification',
         'online' => 'Online',
@@ -210,6 +213,8 @@ return [
         'open_full_image' => 'Open full image',
     ],
 
+    'no_file' => 'No file uploaded',
+    'license_missing' => 'No license photo uploaded',
     'settings_saved' => 'Settings saved',
     'password_changed' => 'Password updated',
     'notifications_queued_title' => 'Notification queued',

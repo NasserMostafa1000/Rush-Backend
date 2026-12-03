@@ -46,6 +46,7 @@ class User extends Authenticatable implements FilamentUser
         'invited_by_user_id',
         'loyalty_points',
         'license_image_path',
+        'license_number',
         'profile_image_path',
         'push_notifications_enabled',
         'terms_accepted_at',

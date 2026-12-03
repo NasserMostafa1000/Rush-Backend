@@ -81,8 +81,8 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
             throw ApiException::make(
                 'phone_required',
                 app()->getLocale() === 'ar'
-                    ? 'اكتب رقم موبايلك ثم كمّل بجوجل. لو الحساب موجود هترجع نفس بيانات تسجيل الرقم.'
-                    : 'Enter your mobile number, then continue with Google. An existing number returns the same account.',
+                    ? 'اكتب رقم موبايلك ثم كمّل بجوجل.'
+                    : 'Enter your mobile number, then continue with Google.',
                 422,
             );
         }
@@ -91,7 +91,7 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
     }
 
     /**
-     * Reuse the phone or email account so Google login returns the same user as phone login.
+     * Reuse the account that owns the provider-verified email.
      *
      * @param  array{provider_user_id: string, email: ?string, name: ?string}  $identity
      */
@@ -103,15 +103,8 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
         }
 
         if (! $owner) {
-            $phone = $this->normalizePhone($request->phone);
-            if ($phone !== null) {
-                $owner = User::query()
-                    ->whereIn('phone', array_values(array_unique([$phone, '+'.$phone, $request->phone])))
-                    ->first();
-            }
-        }
+            $this->assertPhoneIsFree($request->phone);
 
-        if (! $owner) {
             return null;
         }
 
@@ -129,6 +122,21 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
         return $owner->fresh();
     }
 
+    /** A typed phone number proves nothing, so it must never open an existing account. */
+    private function assertPhoneIsFree(?string $raw): void
+    {
+        $phone = $this->normalizePhone($raw);
+        if ($phone !== null && User::query()->whereIn('phone', [$phone, '+'.$phone])->exists()) {
+            throw ApiException::make(
+                'phone_login_required',
+                app()->getLocale() === 'ar'
+                    ? 'يوجد حساب بهذا الرقم. سجّل الدخول برقم الموبايل.'
+                    : 'An account already exists for this number. Sign in with your mobile number.',
+                409,
+            );
+        }
+    }
+
     private function requestedRole(AuthRequest $request): string
     {
         $role = $request->userType ?: 'personal';
@@ -141,6 +149,10 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
 
     private function assertSameApp(User $user, string $role): User
     {
+        if ((int) $user->user_role_id === UserRole::ADMIN) {
+            throw ApiException::make('forbidden', 'Admin accounts sign in from the dashboard only.', 403);
+        }
+
         $isDriver = (int) $user->user_role_id === UserRole::DRIVER;
         if ($role === 'driver' && ! $isDriver) {
             throw ApiException::make('account_not_found', 'This Google account is not a driver account.', 404);
@@ -204,7 +216,8 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
      */
     protected function parseTestToken(string $token): ?array
     {
-        if (! str_starts_with($token, 'test:')) {
+        // Test tokens carry no proof of identity: local and automated tests only.
+        if (! config('rush.auth.allow_unsigned_social_tokens') || ! str_starts_with($token, 'test:')) {
             return null;
         }
 

@@ -91,6 +91,9 @@ return [
         'has_gps' => 'يوجد موقع GPS',
         'orders_count' => 'الطلبات',
         'license' => 'الرخصة',
+        'attachment' => 'المرفق',
+        'invoice' => 'الفاتورة',
+        'license_number' => 'رقم الرخصة',
         'license_image_path' => 'مسار صورة الرخصة (R2)',
         'verification' => 'التحقق',
         'online' => 'أونلاين',
@@ -210,6 +213,8 @@ return [
         'open_full_image' => 'فتح الصورة كاملة',
     ],
 
+    'no_file' => 'لا يوجد ملف مرفوع',
+    'license_missing' => 'لم تُرفع صورة الرخصة',
     'settings_saved' => 'تم حفظ الإعدادات',
     'password_changed' => 'تم تحديث كلمة المرور',
     'notifications_queued_title' => 'تم جدولة الإشعار',
