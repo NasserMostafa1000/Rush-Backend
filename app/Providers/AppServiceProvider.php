@@ -15,6 +15,7 @@ use App\Business\Services\CloudflareR2Service;
 use App\Business\Services\DriverOrderService;
 use App\Business\Services\DriverService;
 use App\Business\Services\FileStorageService;
+use App\Business\Services\LoyaltyPointsService;
 use App\Business\Services\LoyaltyService;
 use App\Business\Services\NotificationService;
 use App\Business\Services\OrderService;
@@ -67,6 +68,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(StripePaymentGateway::class);
         $this->app->singleton(NotificationService::class);
         $this->app->singleton(LoyaltyService::class);
+        $this->app->singleton(LoyaltyPointsService::class);
         $this->app->singleton(PromoCodeService::class);
         $this->app->singleton(PaymentService::class);
         $this->app->singleton(OrderApiPresenter::class);

@@ -36,16 +36,6 @@ trait ClosesOrders
         $refund = $this->payments->refundForCancelledOrder($order, $reason);
 
         DB::transaction(function () use ($order, $user, $reason, $refund) {
-            // Restore redeemed loyalty points.
-            if ((int) $order->loyalty_points_redeemed > 0) {
-                $owner = User::query()->lockForUpdate()->find($order->user_id);
-                if ($owner) {
-                    $owner->forceFill([
-                        'loyalty_points' => (int) $owner->loyalty_points + (int) $order->loyalty_points_redeemed,
-                    ])->save();
-                }
-            }
-
             // Release promo redemption so the code is not burned by a cancelled order.
             if ($order->promo_code_id) {
                 $redemption = \App\Data\Models\PromoCodeRedemption::query()

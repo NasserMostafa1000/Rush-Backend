@@ -48,6 +48,8 @@ class PlatformSettings extends Page implements HasForms
             'aed_per_point' => $loyalty['aed_per_point'],
             'invite_reward_points' => $loyalty['invite_reward_points'],
             'min_completed_orders_for_invite' => $loyalty['min_completed_orders_for_invite'],
+            'invites_per_reward' => $loyalty['invites_per_reward'],
+            'app_download_url' => AppSetting::getValue('app.download_url'),
             'earnings_per_delivery' => $earnings['earnings_per_delivery'],
             'offer_timeout_minutes' => AppSetting::intValue('order.offer_timeout_minutes', 15),
             'offer_renotify_minutes' => AppSetting::intValue('order.offer_renotify_minutes', 5),
@@ -77,8 +79,8 @@ class PlatformSettings extends Page implements HasForms
                             ->minValue(0)
                             ->validationAttribute(__('admin.fields.invite_reward_points'))
                             ->rushHelp(
-                                'Points granted to the inviter after the invitee completes enough orders.',
-                                'النقاط التي يحصل عليها الداعي بعد إكمال المدعو عددًا كافيًا من الطلبات.'
+                                'Points granted to the inviter for each group of successful invites. 0 turns this reward off.',
+                                'النقاط التي يحصل عليها الداعي عن كل مجموعة دعوات ناجحة. 0 يوقف هذه المكافأة.'
                             ),
                         Forms\Components\TextInput::make('min_completed_orders_for_invite')
                             ->label(__('admin.fields.min_completed_orders_for_invite'))
@@ -87,8 +89,28 @@ class PlatformSettings extends Page implements HasForms
                             ->minValue(0)
                             ->validationAttribute(__('admin.fields.min_completed_orders_for_invite'))
                             ->rushHelp(
-                                'Delivered orders the invitee must complete before the inviter is rewarded.',
-                                'عدد الطلبات المسلّمة التي يجب أن يكملها المدعو قبل مكافأة الداعي.'
+                                'Delivered orders an invited friend must complete before the invite counts.',
+                                'عدد الطلبات المسلّمة التي يجب أن يكملها المدعو حتى تُحتسب الدعوة.'
+                            ),
+                        Forms\Components\TextInput::make('invites_per_reward')
+                            ->label(__('admin.fields.invites_per_reward'))
+                            ->numeric()
+                            ->integer()
+                            ->required()
+                            ->minValue(1)
+                            ->validationAttribute(__('admin.fields.invites_per_reward'))
+                            ->rushHelp(
+                                'How many successful invites earn one reward.',
+                                'عدد الدعوات الناجحة المطلوبة للحصول على مكافأة واحدة.'
+                            ),
+                        Forms\Components\TextInput::make('app_download_url')
+                            ->label(__('admin.fields.app_download_url'))
+                            ->url()
+                            ->maxLength(500)
+                            ->validationAttribute(__('admin.fields.app_download_url'))
+                            ->rushHelp(
+                                'Where invited friends download the customer app (store page or APK link).',
+                                'رابط تنزيل تطبيق العميل للأصدقاء المدعوين (صفحة المتجر أو رابط APK).'
                             ),
                     ])
                     ->columns(3),
@@ -141,12 +163,14 @@ class PlatformSettings extends Page implements HasForms
             'aed_per_point' => $state['aed_per_point'],
             'invite_reward_points' => $state['invite_reward_points'],
             'min_completed_orders_for_invite' => $state['min_completed_orders_for_invite'],
+            'invites_per_reward' => $state['invites_per_reward'],
         ]);
 
         app(DriverEarningsSettingsService::class)->update([
             'earnings_per_delivery' => $state['earnings_per_delivery'],
         ]);
 
+        AppSetting::setValue('app.download_url', (string) ($state['app_download_url'] ?? ''));
         AppSetting::setValue('order.offer_timeout_minutes', (string) (int) $state['offer_timeout_minutes']);
         AppSetting::setValue('order.offer_renotify_minutes', (string) (int) $state['offer_renotify_minutes']);
 

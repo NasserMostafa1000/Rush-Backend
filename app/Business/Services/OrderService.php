@@ -26,6 +26,7 @@ class OrderService
         private readonly PaymentService $payments,
         private readonly PromoCodeService $promos,
         private readonly LoyaltyService $loyalty,
+        private readonly LoyaltyPointsService $points,
         private readonly CloudflareR2Service $r2,
         private readonly NotificationService $notifications,
         private readonly OrderApiPresenter $orderPresenter,
@@ -142,9 +143,7 @@ class OrderService
             }
 
             if ($loyaltyPoints > 0) {
-                $user->forceFill([
-                    'loyalty_points' => max(0, (int) $user->loyalty_points - $loyaltyPoints),
-                ])->save();
+                $this->points->spend($user, $loyaltyPoints, $order->id);
             }
 
             $payment = $this->payments->createForOrder($order, $user, $paymentMethod);

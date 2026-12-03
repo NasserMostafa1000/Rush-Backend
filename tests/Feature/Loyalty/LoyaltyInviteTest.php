@@ -14,31 +14,37 @@ class LoyaltyInviteTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_invite_reward_after_completed_orders(): void
+    public function test_invite_reward_after_three_active_invitees(): void
     {
+        app(\App\Business\Services\LoyaltyService::class)->updateSettings(['min_completed_orders_for_invite' => 1]);
+
         $inviter = User::factory()->create([
             'invite_code' => 'HELLO123',
             'loyalty_points' => 0,
         ]);
 
-        $invitee = User::factory()->create([
-            'invited_by_user_id' => $inviter->id,
-            'invite_reward_granted' => false,
-        ]);
-
-        $order = Order::query()->create([
-            'id' => 'RSH-AAAAAA',
-            'user_id' => $invitee->id,
-            'service_id' => 1,
-            'status_id' => OrderStatus::CONFIRMED,
-            'total' => 10,
-            'subtotal' => 10,
-            'ordered_at' => now('UTC'),
-        ]);
-
         /** @var PaymentService $payments */
         $payments = app(PaymentService::class);
-        $payments->transitionOrder($order, OrderStatus::DELIVERED, 'Delivered');
+
+        foreach (['A', 'B', 'C'] as $suffix) {
+            $this->assertSame(0, $inviter->fresh()->loyalty_points);
+
+            $invitee = User::factory()->create([
+                'invited_by_user_id' => $inviter->id,
+                'invite_reward_granted' => false,
+            ]);
+
+            $order = Order::query()->create([
+                'id' => 'RSH-AAAAA'.$suffix,
+                'user_id' => $invitee->id,
+                'service_id' => 1,
+                'status_id' => OrderStatus::CONFIRMED,
+                'total' => 10,
+                'subtotal' => 10,
+                'ordered_at' => now('UTC'),
+            ]);
+            $payments->transitionOrder($order, OrderStatus::DELIVERED, 'Delivered');
+        }
 
         $this->assertDatabaseHas('users', [
             'id' => $inviter->id,

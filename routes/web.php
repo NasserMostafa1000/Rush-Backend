@@ -1,5 +1,7 @@
 <?php
 
+use App\Data\Models\AppSetting;
+use App\Data\Models\User;
 use App\Http\Controllers\AdminLocaleController;
 use Illuminate\Support\Facades\Route;
 
@@ -12,6 +14,17 @@ Route::get('/admin/locale/{locale}', AdminLocaleController::class)
     ->name('admin.locale')
     ->middleware('web');
 
+
+// Personal invite link shared by customers.
+Route::get('/i/{code}', function (string $code) {
+    $code = strtoupper($code);
+    abort_unless(User::query()->where('invite_code', $code)->exists(), 404);
+
+    return view('invite', [
+        'code' => $code,
+        'downloadUrl' => AppSetting::getValue('app.download_url'),
+    ]);
+})->where('code', '[A-Za-z0-9]{4,16}')->middleware('throttle:60,1')->name('invite');
 
 Route::get('/docs', function () {
     return view('swagger');

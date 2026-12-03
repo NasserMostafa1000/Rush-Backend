@@ -70,6 +70,7 @@ class AuthController extends Controller
             'token' => ['nullable', 'string'],
             'phone' => ['nullable', 'string', 'max:32'],
             'user_type' => ['nullable', 'string', 'in:personal,store,driver'],
+            'invite_code' => ['nullable', 'string', 'max:16'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
@@ -82,6 +83,7 @@ class AuthController extends Controller
                 isset($data['latitude']) ? (float) $data['latitude'] : null,
                 isset($data['longitude']) ? (float) $data['longitude'] : null,
                 $data['user_type'] ?? null,
+                $data['invite_code'] ?? null,
             )
         );
     }

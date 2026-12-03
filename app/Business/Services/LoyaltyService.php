@@ -4,14 +4,11 @@ namespace App\Business\Services;
 
 use App\Business\Cache\SmartCache;
 use App\Data\Models\AppSetting;
-use App\Data\Models\Order;
-use App\Data\Models\OrderStatus;
 use App\Data\Models\User;
 
 class LoyaltyService
 {
     public function __construct(
-        private readonly NotificationService $notifications,
         private readonly SmartCache $cache,
     ) {
     }
@@ -22,7 +19,8 @@ class LoyaltyService
             return [
                 'aed_per_point' => AppSetting::floatValue('loyalty.aed_per_point', 0.10),
                 'invite_reward_points' => AppSetting::intValue('loyalty.invite_reward_points', 50),
-                'min_completed_orders_for_invite' => AppSetting::intValue('loyalty.min_completed_orders_for_invite', 1),
+                'min_completed_orders_for_invite' => AppSetting::intValue('loyalty.min_completed_orders_for_invite', 3),
+                'invites_per_reward' => max(1, AppSetting::intValue('loyalty.invites_per_reward', 3)),
             ];
         });
     }
@@ -37,6 +35,10 @@ class LoyaltyService
         }
         if (array_key_exists('min_completed_orders_for_invite', $data)) {
             AppSetting::setValue('loyalty.min_completed_orders_for_invite', (string) (int) $data['min_completed_orders_for_invite']);
+        }
+
+        if (isset($data['invites_per_reward'])) {
+            AppSetting::setValue('loyalty.invites_per_reward', (string) (int) $data['invites_per_reward']);
         }
 
         $this->cache->forget(SmartCache::CATALOG_LOYALTY);
@@ -78,43 +80,5 @@ class LoyaltyService
         $points = $this->pointsForAed($discount);
 
         return ['points' => $points, 'discount' => $discount];
-    }
-
-    public function maybeGrantInviteReward(User $invitee): void
-    {
-        if (! $invitee->invited_by_user_id || $invitee->invite_reward_granted) {
-            return;
-        }
-
-        $minOrders = AppSetting::intValue('loyalty.min_completed_orders_for_invite', 1);
-        $completed = Order::query()
-            ->where('user_id', $invitee->id)
-            ->where('status_id', OrderStatus::DELIVERED)
-            ->count();
-
-        if ($completed < $minOrders) {
-            return;
-        }
-
-        $inviter = User::query()->find($invitee->invited_by_user_id);
-        if (! $inviter) {
-            return;
-        }
-
-        $reward = AppSetting::intValue('loyalty.invite_reward_points', 50);
-        $inviter->forceFill([
-            'loyalty_points' => (int) $inviter->loyalty_points + $reward,
-        ])->save();
-
-        $invitee->forceFill(['invite_reward_granted' => true])->save();
-
-        $this->notifications->push($inviter, [
-            'title_en' => 'Loyalty points earned',
-            'title_ar' => 'تم إضافة نقاط ولاء',
-            'body_en' => "You earned {$reward} loyalty points from an invite.",
-            'body_ar' => "حصلت على {$reward} نقطة ولاء من دعوة صديق.",
-            'route' => '/loyalty',
-            'data' => ['type' => 'invite_reward', 'points' => $reward],
-        ]);
     }
 }

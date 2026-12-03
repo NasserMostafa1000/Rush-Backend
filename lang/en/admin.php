@@ -141,6 +141,8 @@ return [
         'aed_per_point' => 'AED per loyalty point',
         'invite_reward_points' => 'Invite reward points',
         'min_completed_orders_for_invite' => 'Min completed orders for invite',
+        'invites_per_reward' => 'Invites per reward',
+        'app_download_url' => 'App download link',
         'earnings_per_delivery' => 'Earnings per delivery (AED)',
         'offer_timeout_minutes' => 'Order offer timeout (minutes)',
         'offer_renotify_minutes' => 'Offer renotify (minutes)',

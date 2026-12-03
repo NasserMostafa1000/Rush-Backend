@@ -2,6 +2,7 @@
 
 namespace App\Data\Models;
 
+use App\Business\Services\LoyaltyPointsService;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -16,6 +17,23 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable implements FilamentUser
 {
     use HasApiTokens, HasFactory, Notifiable;
+
+    protected static function booted(): void
+    {
+        // LoyaltyPointsService saves quietly, so this only sees manual edits (admin panel).
+        static::updated(function (User $user) {
+            if (! $user->wasChanged('loyalty_points')) {
+                return;
+            }
+            $balance = (int) $user->loyalty_points;
+            LoyaltyPointsService::record(
+                $user->id,
+                LoyaltyTransaction::ADJUSTMENT,
+                $balance - (int) $user->getOriginal('loyalty_points'),
+                $balance,
+            );
+        });
+    }
 
     protected static function newFactory(): UserFactory
     {
@@ -69,6 +87,7 @@ class User extends Authenticatable implements FilamentUser
             'push_notifications_enabled' => 'boolean',
             'terms_accepted_at' => 'datetime',
             'invite_reward_granted' => 'boolean',
+            'invite_qualified_at' => 'datetime',
             'latitude' => 'decimal:7',
             'longitude' => 'decimal:7',
         ];

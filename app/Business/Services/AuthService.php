@@ -118,6 +118,7 @@ class AuthService
         ?float $latitude = null,
         ?float $longitude = null,
         ?string $userType = null,
+        ?string $inviteCode = null,
     ): array {
         $request = new AuthRequest(
             loginProviderName: $loginProviderName,
@@ -126,7 +127,12 @@ class AuthService
             userType: $userType,
         );
 
+        $startedAt = now()->subSecond();
         $user = $this->factory->make($loginProviderName)->login($request);
+        // Social login creates the account on first use; link it to the inviter then.
+        if ($inviteCode && $user->created_at?->gte($startedAt)) {
+            $this->finalizeNewUser($user, $inviteCode, null);
+        }
         $user->forceFill(['last_login_at' => now()])->save();
         if (! $user->invite_code) {
             $user->forceFill(['invite_code' => InviteCode::generate()])->save();

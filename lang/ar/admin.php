@@ -141,6 +141,8 @@ return [
         'aed_per_point' => 'درهم لكل نقطة ولاء',
         'invite_reward_points' => 'نقاط مكافأة الدعوة',
         'min_completed_orders_for_invite' => 'حد أدنى لطلبات الدعوة',
+        'invites_per_reward' => 'عدد الدعوات لكل مكافأة',
+        'app_download_url' => 'رابط تنزيل التطبيق',
         'earnings_per_delivery' => 'أرباح التوصيلة (درهم)',
         'offer_timeout_minutes' => 'مهلة عرض الطلب (دقائق)',
         'offer_renotify_minutes' => 'إعادة تنبيه العرض (دقائق)',

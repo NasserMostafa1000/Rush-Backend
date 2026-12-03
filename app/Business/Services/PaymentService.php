@@ -18,7 +18,7 @@ class PaymentService
     public function __construct(
         private readonly StripePaymentGateway $stripe,
         private readonly NotificationService $notifications,
-        private readonly LoyaltyService $loyalty,
+        private readonly LoyaltyPointsService $points,
     ) {
     }
 
@@ -192,10 +192,14 @@ class PaymentService
         $statusCode = OrderStatus::codeFromId($statusId);
         event(new \App\Events\OrderStatusChanged($order->fresh(['driver']), $statusCode));
 
+        if ($statusId === OrderStatus::CANCELLED) {
+            $this->points->refundOrder($order);
+        }
+
         if ($statusId === OrderStatus::DELIVERED) {
             $user = User::query()->find($order->user_id);
             if ($user) {
-                $this->loyalty->maybeGrantInviteReward($user);
+                $this->points->onOrderDelivered($user);
                 $this->notifications->push($user, [
                     'title_en' => 'Order delivered',
                     'title_ar' => 'تم تسليم الطلب',

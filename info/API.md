@@ -110,10 +110,13 @@ Role `admin` required.
 
 | Method | Path | Auth | Notes |
 |--------|------|------|-------|
-| GET | `/loyalty` | no | `aed_per_point`, `invite_reward_points`, `min_completed_orders_for_invite` |
+| GET | `/loyalty` | no | `aed_per_point`, `invite_reward_points`, `min_completed_orders_for_invite`, `invites_per_reward` |
+| GET | `/loyalty/history` | Bearer | `summary` (balance + progress), `transactions`, `pagination`. Query: `page`, `per_page` |
 | PUT | `/admin/loyalty` | Admin | update those settings |
 
-Invite: register with `invite_code`. When invitee reaches `min_completed_orders_for_invite` **delivered** orders, inviter gets `invite_reward_points`.
+Invite: register with `invite_code`. An invite counts once the invitee reaches `min_completed_orders_for_invite` **delivered** orders. Every `invites_per_reward` counted invites give the inviter `invite_reward_points`.
+
+Invite link: `GET /i/{code}` (web page) offers the download and opens `rush://app/invite/{code}`. `/auth/login` with google/apple also accepts `invite_code` for new accounts.
 
 ## Notifications
 

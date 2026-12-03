@@ -1428,6 +1428,22 @@ paths:
                   loyalty:
                     $ref: '#/components/schemas/LoyaltySettings'
 
+  /loyalty/history:
+    get:
+      tags: [Loyalty]
+      summary: Points balance, reward progress and transactions of the signed-in user
+      security:
+        - bearerAuth: []
+      operationId: loyaltyHistory
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Unauthenticated
+
   /admin/loyalty:
     put:
       tags: [Admin, Loyalty]
@@ -1451,6 +1467,9 @@ paths:
                 min_completed_orders_for_invite:
                   type: integer
                   example: 1
+                invites_per_reward:
+                  type: integer
+                  example: 3
       responses:
         '200':
           description: OK
@@ -1865,6 +1884,9 @@ components:
         min_completed_orders_for_invite:
           type: integer
           example: 1
+        invites_per_reward:
+          type: integer
+          example: 3
 
     CreateOrderRequest:
       type: object
