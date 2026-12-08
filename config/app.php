@@ -54,6 +54,9 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // Hostnames LiteSpeed serves over HTTPS in front of artisan serve (comma separated).
+    'https_hosts' => env('HTTPS_HOSTS', ''),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

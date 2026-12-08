@@ -30,6 +30,8 @@ return Application::configure(basePath: dirname(__DIR__))
             return null;
         });
 
+        $middleware->prepend(\App\Http\Middleware\ForceHttpsForSecureHosts::class);
+
         // Livewire validates via /livewire/update (web group), not Filament panel middleware.
         $middleware->web(append: [
             \App\Http\Middleware\SetAdminLocale::class,
