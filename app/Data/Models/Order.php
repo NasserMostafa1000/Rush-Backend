@@ -5,9 +5,13 @@ namespace App\Data\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class Order extends Model
 {
+    /** Drivers see a scheduled order this long before its pickup time. */
+    public const SCHEDULED_LEAD_MINUTES = 30;
+
     public $incrementing = false;
 
     protected $keyType = 'string';
@@ -80,6 +84,15 @@ class Order extends Model
         ];
     }
 
+    /** When drivers start getting this order: now, or shortly before a scheduled pickup. */
+    public function offerStartsAt(): Carbon
+    {
+        $start = $this->ordered_at ?? $this->created_at ?? now('UTC');
+        $scheduled = $this->scheduled_pickup_at?->copy()->subMinutes(self::SCHEDULED_LEAD_MINUTES);
+
+        return $scheduled && $scheduled->gt($start) ? $scheduled : $start->copy();
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -107,7 +120,7 @@ class Order extends Model
 
     public function details(): HasMany
     {
-        return $this->hasMany(OrderDetail::class, 'order_id');
+        return $this->hasMany(OrderDetail::class, 'order_id')->orderBy('position')->orderBy('id');
     }
 
     public function statusEvents(): HasMany

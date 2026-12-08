@@ -3,8 +3,11 @@
 namespace App\Business\Services\Concerns;
 
 use App\Business\Exceptions\ApiException;
-use App\Business\Presenters\OrderApiPresenter;use App\Data\Models\Order;
+use App\Business\Presenters\OrderApiPresenter;
+use App\Data\Models\Order;
 use App\Data\Models\OrderStatus;
+use App\Data\Models\PromoCode;
+use App\Data\Models\PromoCodeRedemption;
 use App\Data\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -21,30 +24,25 @@ trait ClosesOrders
         }
 
         $order = $this->findOwned($user, $orderId);
-        $statusId = (int) $order->status_id;
 
-        if (! OrderStatus::isCancellable($statusId)) {
-            throw ApiException::make(
-                'cannot_cancel',
-                'Order cannot be cancelled in its current status. Cancellation is only allowed before a driver accepts the order.',
-                422,
-                ['current_status' => OrderStatus::codeFromId($statusId)],
-            );
-        }
+        $refund = DB::transaction(function () use ($order, $reason) {
+            // Same lock as a driver's accept, so only one of the two can win.
+            $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $this->assertCancellable((int) $locked->status_id);
+            $order->setRawAttributes($locked->getAttributes(), true);
 
-        // Refund first (Stripe → original payment method). Unpaid intents are voided.
-        $refund = $this->payments->refundForCancelledOrder($order, $reason);
+            // Stripe → original payment method. Unpaid intents are voided.
+            $refund = $this->payments->refundForCancelledOrder($order, $reason);
 
-        DB::transaction(function () use ($order, $user, $reason, $refund) {
             // Release promo redemption so the code is not burned by a cancelled order.
             if ($order->promo_code_id) {
-                $redemption = \App\Data\Models\PromoCodeRedemption::query()
+                $redemption = PromoCodeRedemption::query()
                     ->where('promo_code_id', $order->promo_code_id)
                     ->where('order_id', $order->id)
                     ->first();
                 if ($redemption) {
                     $redemption->delete();
-                    \App\Data\Models\PromoCode::query()
+                    PromoCode::query()
                         ->where('id', $order->promo_code_id)
                         ->where('times_redeemed', '>', 0)
                         ->decrement('times_redeemed');
@@ -57,6 +55,8 @@ trait ClosesOrders
                 'cancellation_reason' => $reason,
                 'refund_status' => $refund['refund_status'],
             ])->save();
+
+            return $refund;
         });
 
         $this->notifications->push($user, [
@@ -87,6 +87,18 @@ trait ClosesOrders
             'refund_status' => $refund['refund_status'],
             'payment' => $refund['payment'],
         ];
+    }
+
+    private function assertCancellable(int $statusId): void
+    {
+        if (! OrderStatus::isCancellable($statusId)) {
+            throw ApiException::make(
+                'cannot_cancel',
+                'Order cannot be cancelled in its current status. Cancellation is only allowed before a driver accepts the order.',
+                422,
+                ['current_status' => OrderStatus::codeFromId($statusId)],
+            );
+        }
     }
 
     public function rate(User $user, string $orderId, int $rating, ?string $comment = null): array

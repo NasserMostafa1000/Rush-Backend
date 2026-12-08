@@ -4,6 +4,7 @@ namespace App\Business\Presenters;
 
 use App\Business\Services\CloudflareR2Service;
 use App\Business\Services\PaymentService;
+use App\Business\Support\OrderRoute;
 use App\Data\Models\DriverVehicle;
 use App\Data\Models\Order;
 use App\Data\Models\OrderDetail;
@@ -35,8 +36,7 @@ class OrderApiPresenter
     public function __construct(
         private readonly CloudflareR2Service $r2,
         private readonly PaymentService $payments,
-    ) {
-    }
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -107,6 +107,8 @@ class OrderApiPresenter
             'payment' => $order->relationLoaded('payments')
                 ? optional($order->payments->sortByDesc('id')->first(), fn ($p) => $this->payments->presentPayment($p))
                 : null,
+            'stops' => OrderRoute::stops($order),
+            'next_stop' => OrderRoute::next($order),
             'details' => $order->details->map(function (OrderDetail $d) {
                 return [
                     'id' => $d->id,
@@ -141,6 +143,9 @@ class OrderApiPresenter
                     'receiver_name' => $d->receiver_name,
                     'receiver_phone' => $d->receiver_phone,
                     'inside_the_package' => $d->inside_the_package,
+                    'picked_up_at' => $d->picked_up_at?->utc()->toIso8601String(),
+                    'delivered_at' => $d->delivered_at?->utc()->toIso8601String(),
+                    'delivery_proof_url' => $this->r2->url($d->delivery_proof_path),
                 ];
             })->values()->all(),
         ];
@@ -175,10 +180,14 @@ class OrderApiPresenter
             $vehicle->loadMissing('transportation');
         }
 
+        $rating = $this->ratingOf((int) $driver->id);
+
         return [
             'id' => $driver->public_id,
             'name' => $driver->name,
             'phone' => $driver->phone,
+            'rating' => $rating['average'],
+            'ratings_count' => $rating['count'],
             'profile_image_url' => $this->r2->url($profile?->personal_photo_path ?: $driver->profile_image_path),
             'vehicle' => $vehicle ? [
                 'transportation' => $vehicle->transportation?->code,
@@ -186,6 +195,23 @@ class OrderApiPresenter
                 'color' => $vehicle->color,
                 'plate_number' => $vehicle->plate_number,
             ] : null,
+        ];
+    }
+
+    /**
+     * Average of the stars customers gave this driver; null until the first one.
+     *
+     * @return array{average: float|null, count: int}
+     */
+    private function ratingOf(int $driverId): array
+    {
+        $row = Order::query()->where('driver_id', $driverId)->whereNotNull('rating')
+            ->selectRaw('AVG(rating) as average, COUNT(*) as total')->first();
+        $count = (int) ($row?->total ?? 0);
+
+        return [
+            'average' => $count > 0 ? round((float) $row->average, 1) : null,
+            'count' => $count,
         ];
     }
 }

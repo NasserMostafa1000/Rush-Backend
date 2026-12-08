@@ -2,9 +2,11 @@
 
 namespace App\Business\Services;
 
+use App\Business\Auth\FirebaseTokenVerifier;
 use App\Business\Cache\SmartCache;
 use App\Business\Exceptions\ApiException;
 use App\Business\Services\Concerns\BuildsDriverEarnings;
+use App\Business\Services\Concerns\CompletesTripStops;
 use App\Business\Services\Concerns\HandlesDriverTrip;
 use App\Data\Models\DriverProfile;
 use App\Data\Models\DriverVehicle;
@@ -17,6 +19,7 @@ use App\Data\Models\UserRole;
 class DriverOrderService
 {
     use BuildsDriverEarnings;
+    use CompletesTripStops;
     use HandlesDriverTrip;
 
     public function __construct(
@@ -31,8 +34,8 @@ class DriverOrderService
         private readonly DriverWalletService $wallets,
         private readonly CodSettlementService $cod,
         private readonly SmartCache $cache,
-    ) {
-    }
+        private readonly FirebaseTokenVerifier $firebase,
+    ) {}
 
     /**
      * @return array{driver: array}
@@ -108,8 +111,10 @@ class DriverOrderService
             ])
             ->where('status_id', OrderStatus::AWAITING_DRIVER)
             ->whereNull('driver_id')
+            ->where(fn ($q) => $q->whereNull('scheduled_pickup_at')
+                ->orWhere('scheduled_pickup_at', '<=', now('UTC')->addMinutes(Order::SCHEDULED_LEAD_MINUTES)))
             ->orderByDesc('ordered_at')
-            ->limit(50);
+            ->limit(100);
 
         if ($transportationId) {
             $query->whereHas('details', fn ($q) => $q->where('transportation_id', $transportationId));
@@ -125,7 +130,7 @@ class DriverOrderService
 
         $orders = $query->get();
 
-        // Nearby if ANY pickup (multi-store) is inside the driver's H3 neighborhood.
+        // Nearby if ANY pickup (multi-store) is within the search radius.
         // Without a GPS fix, skip city-wide leakage — return no offers.
         $driverLat = $driver->latitude !== null ? (float) $driver->latitude : null;
         $driverLng = $driver->longitude !== null ? (float) $driver->longitude : null;
@@ -136,11 +141,11 @@ class DriverOrderService
             ];
         }
 
-        $cells = array_flip($this->h3->disk($driverLat, $driverLng));
-        $orders = $orders->filter(function (Order $order) use ($cells) {
+        $radius = $this->h3->radiusMeters();
+        $orders = $orders->filter(function (Order $order) use ($driverLat, $driverLng, $radius) {
             foreach ($order->details as $detail) {
-                $cell = $this->h3->index((float) $detail->pickup_latitude, (float) $detail->pickup_longitude);
-                if ($cell !== null && isset($cells[$cell])) {
+                $meters = $this->h3->distanceMeters($driverLat, $driverLng, (float) $detail->pickup_latitude, (float) $detail->pickup_longitude);
+                if ($meters <= $radius) {
                     return true;
                 }
             }

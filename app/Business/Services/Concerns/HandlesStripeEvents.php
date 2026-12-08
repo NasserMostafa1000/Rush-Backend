@@ -2,6 +2,7 @@
 
 namespace App\Business\Services\Concerns;
 
+use App\Business\Services\OrderService;
 use App\Data\Models\Order;
 use App\Data\Models\OrderStatus;
 use App\Data\Models\Payment;
@@ -67,22 +68,25 @@ trait HandlesStripeEvents
             if ((int) $order->status_id === OrderStatus::PENDING_PAYMENT) {
                 $this->transitionOrder($order, OrderStatus::AWAITING_DRIVER, 'Payment confirmed by Stripe ? waiting for driver acceptance');
                 $becameAwaitingDriver = true;
+                // The driver search starts now (or near the scheduled time), not at order creation.
+                app(OrderService::class)->scheduleOffer($order);
             }
 
             $user = User::query()->find($payment->user_id);
             if ($user) {
                 $this->notifications->push($user, [
                     'title_en' => 'Payment successful',
-                    'title_ar' => '?? ????? ?????',
+                    'title_ar' => 'تم الدفع بنجاح',
                     'body_en' => "Payment for order {$order->id} was confirmed.",
-                    'body_ar' => "?? ????? ??? ????? {$order->id}.",
+                    'body_ar' => "تم تأكيد دفع الطلب {$order->id}.",
                     'route' => '/orders/'.$order->id,
                     'data' => ['type' => 'payment_success', 'order_id' => $order->id],
                 ]);
             }
 
-            if ($becameAwaitingDriver) {
-                $this->notifications->notifyApprovedDriversNewOrder($order->fresh());
+            if ($becameAwaitingDriver && $order->offer_notify_count > 0) {
+                // Drivers refresh at once, so the order must already be committed.
+                DB::afterCommit(fn () => $this->notifications->notifyApprovedDriversNewOrder($order->fresh()));
             }
         });
     }

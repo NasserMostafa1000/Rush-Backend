@@ -28,7 +28,9 @@ class FcmPushService
      *   body: string,
      *   data?: array<string, mixed>|null,
      *   channel_id?: string|null,
-     *   app_name?: string|null
+     *   app_name?: string|null,
+     *   tag?: string|null,
+     *   silent?: bool
      * }  $message
      * @return array{sent: int, fake: bool}
      */
@@ -104,7 +106,7 @@ class FcmPushService
                 'notification_priority' => 'PRIORITY_HIGH',
                 'default_vibrate_timings' => true,
                 'visibility' => 'PUBLIC',
-                'tag' => 'rush',
+                'tag' => $message['tag'] ?? 'rush',
             ];
             if ($imageUrl !== '') {
                 $androidNotification['image'] = $imageUrl;
@@ -138,6 +140,19 @@ class FcmPushService
             if ($imageUrl !== '') {
                 $messageBody['apns']['fcm_options'] = [
                     'image' => $imageUrl,
+                ];
+            }
+
+            if ($message['silent'] ?? false) {
+                // Data only: the app handles it without showing anything.
+                $messageBody = [
+                    'token' => $token,
+                    'data' => $this->stringifyData($message['data'] ?? []),
+                    'android' => ['priority' => 'high'],
+                    'apns' => [
+                        'headers' => ['apns-priority' => '5', 'apns-push-type' => 'background'],
+                        'payload' => ['aps' => ['content-available' => 1]],
+                    ],
                 ];
             }
 

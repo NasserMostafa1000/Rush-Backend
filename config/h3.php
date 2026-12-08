@@ -9,7 +9,13 @@ return [
 
     /*
     | Ring size (k) around the order pickup cell.
-    | k=2 at res 8 ? ~1–2 km neighborhood.
+    | k=2 at res 8 ? ~1ï¿½2 km neighborhood.
     */
     'ring_k' => (int) env('H3_RING_K', 2),
+
+    /*
+    | Drivers get orders whose pickup is at most this far (straight line).
+    | The hex rings grow to cover it, whatever ring_k says.
+    */
+    'radius_meters' => (int) env('H3_RADIUS_METERS', 5000),
 ];

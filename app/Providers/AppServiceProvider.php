@@ -34,6 +34,7 @@ use App\Http\Middleware\SetAdminLocale;
 use App\Listeners\RefreshOrderSmartCache;
 use App\Observers\CatalogCacheObserver;
 use App\Observers\OrderCacheObserver;
+use App\Observers\OrderOfferObserver;
 use Filament\Forms\Components\Field;
 use Filament\Tables\Actions\CreateAction;
 use Filament\Tables\Actions\DeleteAction;
@@ -87,7 +88,7 @@ class AppServiceProvider extends ServiceProvider
         ServiceTransportation::observe($catalogObserver);
         DeliveryPreference::observe($catalogObserver);
         DeliverySpeed::observe($catalogObserver);
-        Order::observe(OrderCacheObserver::class);
+        Order::observe([OrderCacheObserver::class, OrderOfferObserver::class]);
 
         Field::macro('rushHelp', function (string $en, string $ar) {
             /** @var Field $this */
@@ -134,5 +135,3 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 }
-
-

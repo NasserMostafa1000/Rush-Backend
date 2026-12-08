@@ -2,12 +2,18 @@
 
 namespace App\Business\Services\Concerns;
 
+use App\Data\Models\AppNotification;
 use App\Data\Models\DriverProfile;
 use App\Data\Models\DriverVehicle;
 use App\Data\Models\Order;
+use App\Data\Models\OrderDriverDecline;
 use App\Data\Models\User;
 use App\Data\Models\UserRole;
+use App\Events\DriverOrderOfferClosed;
+use App\Events\DriverOrderOfferCreated;
+use App\Jobs\DismissOfferPushJob;
 use App\Jobs\SendAdminBroadcastNotificationJob;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Admin broadcasts and new-order fanout to drivers.
@@ -38,7 +44,7 @@ trait BroadcastsNotifications
                 (new SendAdminBroadcastNotificationJob($payload))
                     ->handle(app(self::class));
             } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::error('Admin broadcast failed', [
+                Log::error('Admin broadcast failed', [
                     'error' => $e->getMessage(),
                 ]);
             }
@@ -78,10 +84,10 @@ trait BroadcastsNotifications
      * Filters (all required):
      * - role = driver
      * - push_notifications_enabled
-     * - H3 disk around every pickup (multi-store)
+     * - within the search radius (5 km) of a pickup, found through H3 cells
      * - verification_status = approved
      * - is_online = true  ← inactive/offline drivers NEVER get offers
-     * - not carrying another order
+     * - not carrying another order, and did not decline this one
      * - current vehicle matches order transportation
      */
     public function notifyApprovedDriversNewOrder(Order $order): int
@@ -136,11 +142,22 @@ trait BroadcastsNotifications
                     ->where('is_online', true);
             })
             ->whereDoesntHave('activeDriverOrders')
+            ->whereNotIn('id', OrderDriverDecline::query()->where('order_id', $order->id)->select('user_id'))
             ->whereHas('driverVehicles', function ($q) use ($transportationIds) {
                 $q->where('is_current', true)
                     ->whereIn('service_transportation_id', $transportationIds);
             })
             ->get();
+
+        $radius = $this->h3->radiusMeters();
+        $drivers = $drivers->filter(fn (User $d) => $order->details->contains(
+            fn ($detail) => $this->h3->distanceMeters(
+                (float) $detail->pickup_latitude,
+                (float) $detail->pickup_longitude,
+                (float) $d->latitude,
+                (float) $d->longitude,
+            ) <= $radius,
+        ));
 
         $drivers = $drivers->sortBy(function (User $driver) use ($anchorLat, $anchorLng) {
             return $this->h3->distanceMeters(
@@ -187,9 +204,9 @@ trait BroadcastsNotifications
             ]);
 
             try {
-                event(new \App\Events\DriverOrderOfferCreated($driver, $order, $offerData));
+                event(new DriverOrderOfferCreated($driver, $order, $offerData));
             } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('Driver offer broadcast failed', [
+                Log::warning('Driver offer broadcast failed', [
                     'order_id' => $order->id,
                     'driver_id' => $driver->id,
                     'error' => $e->getMessage(),
@@ -199,5 +216,27 @@ trait BroadcastsNotifications
         }
 
         return $count;
+    }
+
+    /** Remove an ended offer from every other driver's inbox, screen and tray. */
+    public function closeDriverOffers(Order $order): void
+    {
+        $offers = AppNotification::query()
+            ->where('route', '/driver/orders/'.$order->id)
+            ->where('data->type', 'new_order_offer')
+            ->when($order->driver_id, fn ($q, $id) => $q->where('user_id', '!=', $id));
+        $drivers = User::query()->whereIn('id', (clone $offers)->select('user_id'))->get(['id', 'public_id']);
+        if ($drivers->isEmpty()) {
+            return;
+        }
+
+        $offers->delete();
+        foreach ($drivers as $driver) {
+            $this->cache->invalidateNotifications((int) $driver->id);
+        }
+        foreach ($drivers->chunk(50) as $chunk) {
+            rescue(fn () => event(new DriverOrderOfferClosed($order->id, $chunk->pluck('public_id')->values()->all())));
+        }
+        rescue(fn () => DismissOfferPushJob::dispatch($order->id, $drivers->pluck('id')->all()));
     }
 }

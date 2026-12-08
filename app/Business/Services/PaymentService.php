@@ -9,7 +9,10 @@ use App\Data\Models\OrderStatus;
 use App\Data\Models\OrderStatusEvent;
 use App\Data\Models\Payment;
 use App\Data\Models\User;
+use App\Events\OrderStatusChanged;
+use App\Listeners\RefreshOrderSmartCache;
 use Illuminate\Support\Str;
+use Throwable;
 
 class PaymentService
 {
@@ -19,8 +22,7 @@ class PaymentService
         private readonly StripePaymentGateway $stripe,
         private readonly NotificationService $notifications,
         private readonly LoyaltyPointsService $points,
-    ) {
-    }
+    ) {}
 
     public function createForOrder(Order $order, User $user, string $method): Payment
     {
@@ -43,7 +45,7 @@ class PaymentService
         $currency = config('services.stripe.currency', 'aed');
         $minor = (int) round($amount * 100);
         if ($minor < 1) {
-            // Zero-total orders (full promo/points) � mark paid immediately.
+            // Zero-total orders (full promo/points) - mark paid immediately.
             return Payment::query()->create([
                 'public_id' => (string) Str::ulid(),
                 'order_id' => $order->id,
@@ -189,8 +191,7 @@ class PaymentService
             'occurred_at' => now('UTC'),
         ]);
 
-        $statusCode = OrderStatus::codeFromId($statusId);
-        event(new \App\Events\OrderStatusChanged($order->fresh(['driver']), $statusCode));
+        $this->announceOrder($order);
 
         if ($statusId === OrderStatus::CANCELLED) {
             $this->points->refundOrder($order);
@@ -209,6 +210,18 @@ class PaymentService
                     'data' => ['type' => 'order_delivered', 'order_id' => $order->id],
                 ]);
             }
+        }
+    }
+
+    /** Tell the open apps the order moved. A websocket outage must not fail the action. */
+    public function announceOrder(Order $order): void
+    {
+        $event = new OrderStatusChanged($order->fresh(['driver']), OrderStatus::codeFromId((int) $order->status_id));
+        try {
+            event($event);
+        } catch (Throwable $e) {
+            report($e);
+            app(RefreshOrderSmartCache::class)->handle($event);
         }
     }
 

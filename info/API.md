@@ -55,8 +55,8 @@ Driver registration creates `driver_profiles` (`incomplete`); complete via Drive
 | GET | `/driver/orders/{id}` | Driver | full order + all `details` (multi-store) while `awaiting_driver` or assigned |
 | POST | `/driver/orders/{id}/accept` | Driver | race-safe (`lockForUpdate` + atomic claim) → `driver_assigned` (409 if already taken) |
 | POST | `/driver/orders/{id}/reject` | Driver | decline offer for this driver only; order stays `awaiting_driver` for others |
-| POST | `/driver/orders/{id}/picked-up` | Driver | → `picked_up` |
-| POST | `/driver/orders/{id}/delivered` | Driver | multipart optional `proof_image` → `delivered` (snapshots admin `earnings_per_delivery` onto order) |
+| POST | `/driver/orders/{id}/picked-up` | Driver | optional `detail_id` completes that pickup only; → `picked_up` after the last one |
+| POST | `/driver/orders/{id}/delivered` | Driver | multipart optional `proof_image`, optional `detail_id` completes that drop-off only; after the last one → `delivered` (snapshots admin `earnings_per_delivery` onto order) |
 | GET | `/driver/earnings` | Driver | dashboard: `earnings_per_delivery` (admin), delivery earnings, tips, total |
 | GET/PUT | `/admin/driver-earnings` | Admin | set `{ earnings_per_delivery }` used for each completed delivery |
 
@@ -78,7 +78,7 @@ Flutter flow for card payments:
 | GET | `/orders` | Bearer | `?scope=active\|history&search=&page=&per_page=` + `meta` |
 | POST | `/orders` | Bearer | create (+ optional `invoice_image` for personal shopping). Client sends priced `subtotal`/`total` |
 | GET | `/orders/{id}` | Bearer | details + timeline + `driver` card + `receipt` |
-| GET | `/orders/{id}/tracking` | Bearer | poll: status + driver + `driver_location` (from last GPS) |
+| GET | `/orders/{id}/tracking` | Bearer | poll: status + driver + `driver_location` (only while a driver is on the order) + `stops` + `next_stop` (where the driver is heading) |
 | GET | `/orders/{id}/payment-status` | Bearer | poll until Stripe webhook confirms |
 | POST | `/orders/{id}/cancel` | Bearer | Body `{ cancellation_reason }` **required**. Only before driver accepts (`awaiting_driver` etc, see `can_cancel`). Paid card → Stripe refund to original method (`refund_status=refunded`) |
 | POST | `/orders/{id}/rate` | Bearer | `{ rating: 1-5, comment? }` |
@@ -152,7 +152,7 @@ H3 nearby offers go only to **approved + Active (`is_online=true`)** drivers wit
 | POST | `/auth/terms/accept` | Bearer | stores `terms_accepted_at` |
 | POST/DELETE | `/auth/device-tokens` | Bearer | FCM tokens (HTTP v1 via `FIREBASE_CREDENTIALS`; `FCM_FAKE=true` logs only) |
 
-Broadcast events (needs `BROADCAST_CONNECTION` + client auth): `order.status.changed`, `driver.order.offer`, `driver.location.updated` on private channels `users.{id}`, `drivers.{id}`, `orders.{orderId}`.
+Broadcast events (needs `BROADCAST_CONNECTION` + client auth): `order.status.changed`, `driver.order.offer`, `driver.order.offer.closed`, `driver.location.updated` on private channels `users.{id}`, `drivers.{id}`, `orders.{orderId}`.
 
 Scheduler: `rush:process-awaiting-driver-offers` every minute (renotify / expire offers).
 

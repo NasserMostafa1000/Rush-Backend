@@ -14,6 +14,7 @@ class OrderDetail extends Model
     protected $fillable = [
         'id',
         'order_id',
+        'position',
         'transportation_id',
         'delivery_preference_id',
         'delivery_speed_id',
@@ -41,6 +42,9 @@ class OrderDetail extends Model
         'receiver_name',
         'receiver_phone',
         'inside_the_package',
+        'picked_up_at',
+        'delivered_at',
+        'delivery_proof_path',
     ];
 
     protected function casts(): array
@@ -54,6 +58,9 @@ class OrderDetail extends Model
             'pickup_longitude' => 'decimal:7',
             'dropoff_latitude' => 'decimal:7',
             'dropoff_longitude' => 'decimal:7',
+            'position' => 'integer',
+            'picked_up_at' => 'datetime',
+            'delivered_at' => 'datetime',
             'is_already_paid' => 'boolean',
             'expected_order_value' => 'decimal:2',
         ];

@@ -113,6 +113,8 @@ return [
         'cash_settlement_status' => 'تسوية الكاش',
         'rating' => 'التقييم',
         'ordered_at' => 'وقت الطلب',
+        'picked_up_at' => 'وقت الاستلام',
+        'delivery_proof' => 'صورة التسليم',
         'delivered_at' => 'وقت التسليم',
         'cod_pending' => 'كاش بانتظار التسوية',
         'code' => 'الكود',

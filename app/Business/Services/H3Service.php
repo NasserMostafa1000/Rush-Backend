@@ -4,17 +4,21 @@ namespace App\Business\Services;
 
 use H3\H3;
 use H3\ValueObject\LatLng;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
  * H3 indexing for nearby driver matching.
  *
- * ligorikus/h3-php only exposes latLngToCell / cellToLatLng, so neighborhood
- * disks are built by dense ring sampling around the origin. All public
+ * ligorikus/h3-php only exposes latLngToCell / cellToLatLng, so neighbours are
+ * found by stepping out from each cell centre. All public
  * methods swallow invalid coordinates instead of crashing request cycles.
  */
 class H3Service
 {
+    /** @var array<string, list<string>> */
+    private array $neighbourCache = [];
+
     public function resolution(): int
     {
         return max(0, min(15, (int) config('h3.resolution', 8)));
@@ -22,7 +26,17 @@ class H3Service
 
     public function ringK(): int
     {
-        return max(0, (int) config('h3.ring_k', 2));
+        // A disk of k rings reaches at least k × 0.866 cell spacings from its centre,
+        // plus half a cell; enough rings to hold the whole search radius.
+        $spacing = $this->approxEdgeLengthMeters($this->resolution()) * 1.73205080757;
+        $needed = (int) ceil(($this->radiusMeters() / $spacing + 0.5) / 0.866);
+
+        return max(0, (int) config('h3.ring_k', 2), $needed);
+    }
+
+    public function radiusMeters(): int
+    {
+        return max(0, (int) config('h3.radius_meters', 5000));
     }
 
     /**
@@ -44,7 +58,8 @@ class H3Service
     }
 
     /**
-     * Approximate H3 gridDisk around a point (origin + k rings).
+     * H3 gridDisk around a point: its cell plus k full rings of neighbours.
+     * Always the same for two points in one cell, whichever side asks.
      *
      * @return list<string> hex index strings
      */
@@ -56,44 +71,53 @@ class H3Service
             return [];
         }
 
+        return Cache::rememberForever("h3:disk:{$origin}:{$k}", fn () => $this->diskAround($origin, $k));
+    }
+
+    /** @return list<string> */
+    private function diskAround(string $origin, int $k): array
+    {
         $cells = [$origin => true];
-        if ($k <= 0) {
-            return array_keys($cells);
-        }
-
-        // Average center-to-center distance ≈ edge * √3 for hex grid.
-        $edgeMeters = $this->approxEdgeLengthMeters($this->resolution());
-        $step = $edgeMeters * 1.73205080757;
-
-        for ($ring = 1; $ring <= $k; $ring++) {
-            $radius = $ring * $step;
-            // Dense sampling so approximate disks do not miss true neighbors.
-            $samples = max(12 * $ring, 12);
-            for ($i = 0; $i < $samples; $i++) {
-                $bearing = (360.0 / $samples) * $i;
-                [$plat, $plng] = $this->destinationPoint($lat, $lng, $bearing, $radius);
-                $hex = $this->index($plat, $plng);
-                if ($hex !== null) {
-                    $cells[$hex] = true;
-                }
-            }
-
-            // Mid-ring samples reduce holes between hex centers.
-            $midRadius = $radius - ($step * 0.5);
-            if ($midRadius > 0) {
-                $midSamples = max(6 * $ring, 6);
-                for ($i = 0; $i < $midSamples; $i++) {
-                    $bearing = ((360.0 / $midSamples) * $i) + (180.0 / $midSamples);
-                    [$plat, $plng] = $this->destinationPoint($lat, $lng, $bearing, $midRadius);
-                    $hex = $this->index($plat, $plng);
-                    if ($hex !== null) {
-                        $cells[$hex] = true;
+        $frontier = [$origin];
+        for ($ring = 0; $ring < $k; $ring++) {
+            $next = [];
+            foreach ($frontier as $cell) {
+                foreach ($this->neighbours($cell) as $neighbour) {
+                    if (! isset($cells[$neighbour])) {
+                        $cells[$neighbour] = true;
+                        $next[] = $neighbour;
                     }
                 }
             }
+            $frontier = $next;
         }
 
-        return array_keys($cells);
+        return array_map('strval', array_keys($cells));
+    }
+
+    /** @return list<string> */
+    private function neighbours(string $cell): array
+    {
+        if (isset($this->neighbourCache[$cell])) {
+            return $this->neighbourCache[$cell];
+        }
+
+        $center = H3::cellToLatLng((int) hexdec($cell));
+        $lat = rad2deg($center->getLatRadians());
+        $lng = rad2deg($center->getLngRadians());
+        // Just past a hexagon's corner: still inside the first ring on every bearing.
+        $distance = $this->approxEdgeLengthMeters($this->resolution()) * 1.5;
+
+        $found = [];
+        for ($bearing = 0; $bearing < 360; $bearing += 30) {
+            [$plat, $plng] = $this->destinationPoint($lat, $lng, (float) $bearing, $distance);
+            $hex = $this->index($plat, $plng);
+            if ($hex !== null && $hex !== $cell) {
+                $found[$hex] = true;
+            }
+        }
+
+        return $this->neighbourCache[$cell] = array_map('strval', array_keys($found));
     }
 
     /**
@@ -129,23 +153,23 @@ class H3Service
     {
         // Official average edge lengths (meters) for hexagon cells.
         return match ($resolution) {
-            0 => 1107712.591,
-            1 => 418676.278,
-            2 => 158244.655,
-            3 => 59810.866,
-            4 => 22606.712,
-            5 => 8544.408,
-            6 => 3229.569,
-            7 => 1220.630,
-            8 => 461.355,
-            9 => 174.376,
-            10 => 65.908,
-            11 => 24.911,
-            12 => 9.416,
-            13 => 3.560,
-            14 => 1.349,
-            15 => 0.510,
-            default => 461.355,
+            0 => 1281256.011,
+            1 => 483056.839,
+            2 => 182512.957,
+            3 => 68979.222,
+            4 => 26071.760,
+            5 => 9854.091,
+            6 => 3724.533,
+            7 => 1406.476,
+            8 => 531.414,
+            9 => 200.786,
+            10 => 75.864,
+            11 => 28.664,
+            12 => 10.830,
+            13 => 4.092,
+            14 => 1.546,
+            15 => 0.584,
+            default => 531.414,
         };
     }
 

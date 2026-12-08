@@ -9,12 +9,13 @@ use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 class DetailsRelationManager extends RelationManager
 {
     protected static string $relationship = 'details';
 
-    public static function getTitle(\Illuminate\Database\Eloquent\Model $ownerRecord, string $pageClass): string
+    public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
         return __('admin.sections.order_details');
     }
@@ -83,6 +84,13 @@ class DetailsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('dropoff_address')->label(__('admin.fields.dropoff_address'))->limit(30)->wrap(),
                 Tables\Columns\TextColumn::make('sender_name')->label(__('admin.fields.sender_name'))->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('receiver_name')->label(__('admin.fields.receiver_name'))->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('picked_up_at')->label(__('admin.fields.picked_up_at'))->dateTime()->placeholder('—'),
+                Tables\Columns\TextColumn::make('delivered_at')->label(__('admin.fields.delivered_at'))->dateTime()->placeholder('—'),
+                Tables\Columns\ImageColumn::make('delivery_proof_path')
+                    ->label(__('admin.fields.delivery_proof'))
+                    ->getStateUsing(fn (OrderDetail $record): ?string => UploadPreview::url($record->delivery_proof_path))
+                    ->url(fn (OrderDetail $record): ?string => UploadPreview::url($record->delivery_proof_path), shouldOpenInNewTab: true)
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('package_size')->label(__('admin.fields.package_size'))->toggleable(),
                 Tables\Columns\TextColumn::make('expected_order_value')->label(__('admin.fields.expected_order_value'))->money('AED')->toggleable(),
                 Tables\Columns\IconColumn::make('is_already_paid')->label(__('admin.fields.is_already_paid'))->boolean()->toggleable(),

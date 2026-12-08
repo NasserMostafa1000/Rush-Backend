@@ -32,20 +32,25 @@ class ProcessAwaitingDriverOffers extends Command
         $expired = 0;
 
         foreach ($orders as $order) {
-            $orderedAt = $order->ordered_at ?? $order->created_at;
-            if (! $orderedAt) {
-                continue;
+            $startsAt = $order->offerStartsAt();
+            if ($startsAt->gt($now)) {
+                continue; // Scheduled for later: drivers are not asked yet.
             }
 
             if ($order->offer_expires_at === null) {
                 $order->forceFill([
-                    'offer_expires_at' => $orderedAt->copy()->addMinutes($timeoutMinutes),
-                    'offer_notify_count' => max(1, (int) $order->offer_notify_count),
+                    'offer_expires_at' => $startsAt->copy()->addMinutes($timeoutMinutes),
                 ])->save();
             }
 
             if ($order->offer_expires_at !== null && $order->offer_expires_at->lte($now)) {
-                DB::transaction(function () use ($payments, $order, $now) {
+                $closed = DB::transaction(function () use ($payments, $order, $now) {
+                    $locked = Order::query()->whereKey($order->id)->lockForUpdate()->first();
+                    if (! $locked || (int) $locked->status_id !== OrderStatus::AWAITING_DRIVER) {
+                        return false; // A driver accepted or the customer cancelled meanwhile.
+                    }
+                    $order->setRawAttributes($locked->getAttributes(), true);
+
                     $refund = $payments->refundForCancelledOrder($order, 'No driver available (offer timeout)');
                     $payments->transitionOrder($order, OrderStatus::CANCELLED, 'No driver accepted before offer timeout');
                     $order->forceFill([
@@ -53,13 +58,18 @@ class ProcessAwaitingDriverOffers extends Command
                         'cancellation_reason' => 'No driver available (offer timeout)',
                         'refund_status' => $refund['refund_status'] ?? $order->refund_status,
                     ])->save();
+
+                    return true;
                 });
-                $expired++;
+                if ($closed) {
+                    $notifications->notifyNoDriverFound($order);
+                    $expired++;
+                }
 
                 continue;
             }
 
-            $minutesSinceOrder = $orderedAt->diffInMinutes($now);
+            $minutesSinceOrder = $startsAt->diffInMinutes($now);
             $expectedNotifies = 1 + intdiv(max(0, $minutesSinceOrder), max(1, $renotifyMinutes));
             if ((int) $order->offer_notify_count < $expectedNotifies) {
                 $notifications->notifyApprovedDriversNewOrder($order);

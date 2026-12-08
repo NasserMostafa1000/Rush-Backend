@@ -8,6 +8,7 @@ use App\Business\Presenters\OrderApiPresenter;
 use App\Business\Services\Concerns\ClosesOrders;
 use App\Business\Services\Concerns\CreatesOrderDetails;
 use App\Business\Services\Concerns\ReadsOrders;
+use App\Data\Models\AppSetting;
 use App\Data\Models\Order;
 use App\Data\Models\OrderStatus;
 use App\Data\Models\OrderStatusEvent;
@@ -31,8 +32,7 @@ class OrderService
         private readonly NotificationService $notifications,
         private readonly OrderApiPresenter $orderPresenter,
         private readonly SmartCache $cache,
-    ) {
-    }
+    ) {}
 
     /**
      * @param  array<string, mixed>  $payload
@@ -118,11 +118,13 @@ class OrderService
                 'estimated_pickup_minutes' => $payload['estimated_pickup_minutes'] ?? null,
                 'estimated_delivery_minutes' => $payload['estimated_delivery_minutes'] ?? null,
                 'ordered_at' => now('UTC'),
-                'offer_expires_at' => $initialStatus === OrderStatus::AWAITING_DRIVER
-                    ? now('UTC')->addMinutes(\App\Data\Models\AppSetting::intValue('order.offer_timeout_minutes', 15))
-                    : null,
-                'offer_notify_count' => $initialStatus === OrderStatus::AWAITING_DRIVER ? 1 : 0,
+                'offer_expires_at' => null,
+                'offer_notify_count' => 0,
             ]);
+
+            if ($initialStatus === OrderStatus::AWAITING_DRIVER) {
+                $this->scheduleOffer($order);
+            }
 
             OrderStatusEvent::query()->create([
                 'order_id' => $order->id,
@@ -179,7 +181,8 @@ class OrderService
         [$order, $payment] = $result;
 
         // Cash/free orders start as awaiting_driver → nearby matching vehicle drivers (H3).
-        if ((int) $order->status_id === OrderStatus::AWAITING_DRIVER) {
+        // A later scheduled order is offered by the scheduler shortly before its time.
+        if ((int) $order->status_id === OrderStatus::AWAITING_DRIVER && $order->offer_notify_count > 0) {
             $this->notifications->notifyApprovedDriversNewOrder($order);
         }
 
@@ -190,6 +193,16 @@ class OrderService
             'order' => $presented,
             'payment' => $this->payments->presentPayment($payment),
         ];
+    }
+
+    /** Starts the driver search window; the first offer goes out now unless the order is scheduled later. */
+    public function scheduleOffer(Order $order): void
+    {
+        $start = $order->offerStartsAt();
+        $order->forceFill([
+            'offer_expires_at' => $start->copy()->addMinutes(AppSetting::intValue('order.offer_timeout_minutes', 15)),
+            'offer_notify_count' => $start->lte(now('UTC')) ? 1 : 0,
+        ])->save();
     }
 
     /**

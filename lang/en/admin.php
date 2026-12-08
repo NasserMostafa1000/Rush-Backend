@@ -113,6 +113,8 @@ return [
         'cash_settlement_status' => 'Cash settlement',
         'rating' => 'Rating',
         'ordered_at' => 'Ordered at',
+        'picked_up_at' => 'Picked up at',
+        'delivery_proof' => 'Delivery photo',
         'delivered_at' => 'Delivered at',
         'cod_pending' => 'COD pending settlement',
         'code' => 'Code',

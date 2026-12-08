@@ -8,9 +8,7 @@ use Illuminate\Http\Request;
 
 class DriverOrderController extends Controller
 {
-    public function __construct(private readonly DriverOrderService $driverOrders)
-    {
-    }
+    public function __construct(private readonly DriverOrderService $driverOrders) {}
 
     public function setOnline(Request $request)
     {
@@ -71,14 +69,18 @@ class DriverOrderController extends Controller
 
     public function pickedUp(Request $request, string $order)
     {
+        $data = $request->validate(['detail_id' => ['nullable', 'string', 'max:20']]);
+
         return response()->json(
-            $this->driverOrders->markPickedUp($request->user(), $order)
+            $this->driverOrders->markPickedUp($request->user(), $order, $data['detail_id'] ?? null)
         );
     }
 
     public function delivered(Request $request, string $order)
     {
-        $request->validate([
+        $data = $request->validate([
+            'detail_id' => ['nullable', 'string', 'max:20'],
+            'delivery_code' => ['nullable', 'string', 'max:4096'],
             'proof_image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
@@ -87,6 +89,8 @@ class DriverOrderController extends Controller
                 $request->user(),
                 $order,
                 $request->file('proof_image'),
+                $data['detail_id'] ?? null,
+                $data['delivery_code'] ?? null,
             )
         );
     }

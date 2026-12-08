@@ -32,6 +32,10 @@ return [
 
         // Store registration license upload. Mobile JSON register does not send a file yet,
         // so keep this false unless you enforce multipart license uploads.
+        // Drivers confirm each drop-off with the SMS code sent to the receiver's phone.
+        'delivery_code_required' => env('APP_ENV') === 'production'
+            || (bool) env('RUSH_DELIVERY_CODE_REQUIRED', false),
+
         'store_license_required' => (bool) env('RUSH_STORE_LICENSE_REQUIRED', false),
     ],
 ];

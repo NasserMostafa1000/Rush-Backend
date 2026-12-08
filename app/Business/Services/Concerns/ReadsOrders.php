@@ -119,10 +119,12 @@ trait ReadsOrders
         $order->loadMissing(['driver.driverProfile', 'driver.driverVehicles.transportation', 'status']);
 
         $status = OrderStatus::codeFromId((int) $order->status_id);
-        $driverPayload = $this->present($order)['driver'] ?? null;
+        $presented = $this->present($order);
+        $driverPayload = $presented['driver'] ?? null;
 
         $location = null;
-        if ($order->driver) {
+        // Only while the driver carries this order, never afterwards.
+        if ($order->driver && in_array((int) $order->status_id, [OrderStatus::DRIVER_ASSIGNED, OrderStatus::PICKED_UP], true)) {
             $profile = $order->driver->driverProfile;
             $lat = $order->driver->latitude ?? $profile?->last_latitude;
             $lng = $order->driver->longitude ?? $profile?->last_longitude;
@@ -143,6 +145,8 @@ trait ReadsOrders
                 'can_call_driver' => $driverPayload !== null && filled($driverPayload['phone'] ?? null),
                 'driver' => $driverPayload,
                 'driver_location' => $location,
+                'stops' => $presented['stops'],
+                'next_stop' => $presented['next_stop'],
                 'estimated_pickup_minutes' => $order->estimated_pickup_minutes,
                 'estimated_delivery_minutes' => $order->estimated_delivery_minutes,
                 'picked_up_at' => $order->picked_up_at?->utc()->toIso8601String(),

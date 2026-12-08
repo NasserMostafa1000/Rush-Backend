@@ -54,6 +54,7 @@ trait CreatesOrderDetails
         return OrderDetail::query()->create([
             'id' => $this->uniqueRushId(OrderDetail::class),
             'order_id' => $order->id,
+            'position' => $index,
             'transportation_id' => $transportationId,
             'delivery_preference_id' => $preferenceId,
             'delivery_speed_id' => $speedId,

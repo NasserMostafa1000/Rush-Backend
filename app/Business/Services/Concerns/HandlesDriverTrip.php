@@ -8,11 +8,10 @@ use App\Data\Models\Order;
 use App\Data\Models\OrderDriverDecline;
 use App\Data\Models\OrderStatus;
 use App\Data\Models\User;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Accept, reject, pickup and delivery actions for drivers.
+ * Accept and reject actions for drivers.
  */
 trait HandlesDriverTrip
 {
@@ -83,21 +82,7 @@ trait HandlesDriverTrip
             ]);
         });
 
-        $customer = User::query()->find($order->user_id);
-        if ($customer) {
-            $this->notifications->push($customer, [
-                'title_en' => 'Driver assigned',
-                'title_ar' => 'تم تعيين سائق',
-                'body_en' => "A driver accepted order {$order->id}.",
-                'body_ar' => "قبل سائق الطلب {$order->id}.",
-                'route' => '/orders/'.$order->id,
-                'data' => [
-                    'type' => 'driver_assigned',
-                    'order_id' => $order->id,
-                    'driver_id' => $driver->public_id,
-                ],
-            ]);
-        }
+        $this->notifications->notifyDriverAccepted($order);
 
         return ['order' => $this->orders->present($order)];
     }
@@ -130,83 +115,5 @@ trait HandlesDriverTrip
             'ok' => true,
             'order_id' => $order->id,
         ];
-    }
-
-    /**
-     * @return array{order: array}
-     */
-    public function markPickedUp(User $driver, string $orderId): array
-    {
-        $order = $this->findAssigned($driver, $orderId);
-
-        if ((int) $order->status_id !== OrderStatus::DRIVER_ASSIGNED) {
-            throw ApiException::make('invalid_status', 'Order must be driver_assigned to mark picked up.', 422, [
-                'current_status' => OrderStatus::codeFromId((int) $order->status_id),
-            ]);
-        }
-
-        $this->payments->transitionOrder($order, OrderStatus::PICKED_UP, 'Driver picked up the package');
-        $order->forceFill(['picked_up_at' => now('UTC')])->save();
-
-        $customer = User::query()->find($order->user_id);
-        if ($customer) {
-            $this->notifications->push($customer, [
-                'title_en' => 'Order picked up',
-                'title_ar' => 'تم استلام الطلب',
-                'body_en' => "Order {$order->id} was picked up.",
-                'body_ar' => "تم استلام الطلب {$order->id}.",
-                'route' => '/orders/'.$order->id,
-                'data' => ['type' => 'order_picked_up', 'order_id' => $order->id],
-            ]);
-        }
-
-        return ['order' => $this->orders->present($order->fresh([
-            'service', 'status', 'promoCode', 'driver',
-            'details.transportation', 'details.deliveryPreference', 'details.deliverySpeed',
-            'statusEvents.status', 'payments',
-        ]))];
-    }
-
-    /**
-     * @return array{order: array}
-     */
-    public function markDelivered(User $driver, string $orderId, ?UploadedFile $proof = null): array
-    {
-        $order = $this->findAssigned($driver, $orderId);
-
-        if ((int) $order->status_id !== OrderStatus::PICKED_UP) {
-            throw ApiException::make('invalid_status', 'Order must be picked_up to mark delivered.', 422, [
-                'current_status' => OrderStatus::codeFromId((int) $order->status_id),
-            ]);
-        }
-
-        // Snapshot admin-configured earning at delivery time (dashboard rate).
-        $earning = $this->driverEarnings->amount();
-        $updates = [
-            'delivered_at' => now('UTC'),
-            'driver_earning_amount' => $earning,
-        ];
-        if ($proof) {
-            $updates['delivery_proof_path'] = $this->r2->upload($proof, 'drivers/proofs');
-        }
-
-        $this->payments->transitionOrder($order, OrderStatus::DELIVERED, 'Driver delivered the order');
-        $order->forceFill($updates)->save();
-
-        $fresh = $order->fresh([
-            'service', 'status', 'promoCode', 'driver.driverProfile', 'driver.driverVehicles.transportation',
-            'details.transportation', 'details.deliveryPreference', 'details.deliverySpeed',
-            'statusEvents.status', 'payments',
-        ]);
-
-        $this->wallets->ensureWallet($driver);
-        $this->wallets->creditDelivery($driver, $fresh);
-        $this->cod->markCollectedOnDelivery($fresh);
-
-        return ['order' => $this->orders->present($fresh->fresh([
-            'service', 'status', 'promoCode', 'driver.driverProfile', 'driver.driverVehicles.transportation',
-            'details.transportation', 'details.deliveryPreference', 'details.deliverySpeed',
-            'statusEvents.status', 'payments',
-        ]))];
     }
 }

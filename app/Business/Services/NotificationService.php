@@ -4,6 +4,7 @@ namespace App\Business\Services;
 
 use App\Business\Cache\SmartCache;
 use App\Business\Services\Concerns\BroadcastsNotifications;
+use App\Business\Services\Concerns\NotifiesTripProgress;
 use App\Data\Models\AppNotification;
 use App\Data\Models\User;
 use App\Data\Models\UserRole;
@@ -12,13 +13,13 @@ use Illuminate\Support\Str;
 class NotificationService
 {
     use BroadcastsNotifications;
+    use NotifiesTripProgress;
 
     public function __construct(
         private readonly H3Service $h3,
         private readonly FcmPushService $fcm,
         private readonly SmartCache $cache,
-    ) {
-    }
+    ) {}
 
     /**
      * @param  array{
@@ -75,6 +76,7 @@ class NotificationService
             'body' => $body,
             'channel_id' => $channel,
             'app_name' => $appName,
+            'tag' => $this->trayTag($payload['data'] ?? [], $notification->public_id),
             'data' => array_merge($payload['data'] ?? [], [
                 'route' => $payload['route'] ?? null,
                 'notification_id' => $notification->public_id,
@@ -88,6 +90,17 @@ class NotificationService
             'fcm_sent' => (int) ($fcm['sent'] ?? 0),
             'fcm_fake' => (bool) ($fcm['fake'] ?? false),
         ];
+    }
+
+    /** Same tag replaces the older tray entry: one per order, never one for the whole app. */
+    private function trayTag(array $data, string $fallback): string
+    {
+        $orderId = $data['order_id'] ?? null;
+        if (! $orderId) {
+            return 'rush-'.$fallback;
+        }
+
+        return (($data['type'] ?? '') === 'new_order_offer' ? 'offer-' : 'order-').$orderId;
     }
 
     public function listFor(User $user, int $limit = 50): array
