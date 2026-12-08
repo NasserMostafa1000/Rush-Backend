@@ -3,6 +3,7 @@
 use App\Data\Models\AppSetting;
 use App\Data\Models\User;
 use App\Http\Controllers\AdminLocaleController;
+use App\Presentation\Http\Controllers\Dindex\AgentChatController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -13,7 +14,6 @@ Route::get('/admin/locale/{locale}', AdminLocaleController::class)
     ->whereIn('locale', ['en', 'ar'])
     ->name('admin.locale')
     ->middleware('web');
-
 
 // Personal invite link shared by customers.
 Route::get('/i/{code}', function (string $code) {
@@ -39,3 +39,16 @@ Route::get('/docs/openapi.yaml', function () {
         'Cache-Control' => 'no-store',
     ]);
 });
+
+// The dashboard's AI agent page (D-INDEX). The API key stays on this server.
+Route::middleware(['web', 'auth', 'throttle:60,1'])
+    ->prefix('admin/agent')
+    ->controller(AgentChatController::class)
+    ->group(function () {
+        Route::post('chat', 'chat')->name('admin.agent.chat');
+        Route::post('voice', 'voice')->name('admin.agent.voice');
+        Route::get('conversations', 'conversations')->name('admin.agent.conversations');
+        Route::get('conversations/{conversation}/messages', 'messages')
+            ->where('conversation', '[A-Za-z0-9-]+')
+            ->name('admin.agent.messages');
+    });

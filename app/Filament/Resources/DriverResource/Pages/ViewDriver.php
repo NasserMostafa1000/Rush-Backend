@@ -6,6 +6,7 @@ use App\Business\Services\DriverService;
 use App\Data\Models\DriverProfile;
 use App\Data\Models\User;
 use App\Filament\Resources\DriverResource;
+use App\Filament\Resources\DriverResource\Actions\AiDocumentCheckAction;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Notifications\Notification;
@@ -18,6 +19,7 @@ class ViewDriver extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            AiDocumentCheckAction::make(fn () => $this->refreshFormData(['driverProfile'])),
             Actions\Action::make('approve')
                 ->label(__('admin.actions.approve'))
                 ->icon('heroicon-o-check-badge')

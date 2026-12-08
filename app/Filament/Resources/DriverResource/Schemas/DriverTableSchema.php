@@ -7,6 +7,7 @@ use App\Data\Models\DriverProfile;
 use App\Data\Models\OsProvider;
 use App\Data\Models\ServiceTransportation;
 use App\Data\Models\User;
+use App\Filament\Resources\DriverResource\Actions\AiDocumentCheckAction;
 use App\Filament\Support\DriverAdminPresenter;
 use Filament\Forms;
 use Filament\Notifications\Notification;
@@ -38,6 +39,15 @@ final class DriverTableSchema
                         ? __('admin.driver_status.'.$state)
                         : '—')
                     ->color(fn (?string $state): string => DriverAdminPresenter::statusBadgeColor($state)),
+                Tables\Columns\TextColumn::make('ai_decision')
+                    ->label('AI')
+                    ->badge()
+                    ->state(fn (User $record): ?string => $record->driverProfile?->ai_check['decision'] ?? null)
+                    ->formatStateUsing(fn (?string $state): string => $state ? __('admin.ai_check.result_'.$state) : '—')
+                    ->color(fn (?string $state): string => match ($state) {
+                        'accept' => 'success', 'reject' => 'danger', 'review' => 'warning', default => 'gray',
+                    })
+                    ->toggleable(),
                 Tables\Columns\IconColumn::make('driverProfile.is_online')
                     ->label(__('admin.fields.online'))
                     ->state(fn (User $record): bool => (bool) $record->driverProfile?->is_online && ! $record->activeDriverOrders()->exists())
@@ -143,6 +153,7 @@ final class DriverTableSchema
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    AiDocumentCheckAction::bulk(),
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ])

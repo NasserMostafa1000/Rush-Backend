@@ -22,8 +22,13 @@ use App\Presentation\Http\Controllers\Api\Order\OrderController;
 use App\Presentation\Http\Controllers\Api\Order\ReceiptController;
 use App\Presentation\Http\Controllers\Api\Payment\StripeWebhookController;
 use App\Presentation\Http\Controllers\Api\Support\SupportTicketController;
+use App\Presentation\Http\Controllers\Dindex\McpController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
+
+// D-INDEX agent → Rush dashboard tools (protected by DINDEX_MCP_TOKEN).
+Route::match(['get', 'post'], 'dindex/mcp', McpController::class)->middleware('throttle:240,1');
 
 Route::prefix('v1')->group(function () {
     Route::post('/webhooks/stripe', StripeWebhookController::class);
@@ -41,10 +46,10 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('auth:sanctum')->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
-            Route::post('/broadcasting/auth', function (\Illuminate\Http\Request $request) {
+            Route::post('/broadcasting/auth', function (Request $request) {
                 return Broadcast::auth($request);
             });
-            Route::get('/realtime', function (\Illuminate\Http\Request $request) {
+            Route::get('/realtime', function (Request $request) {
                 $key = (string) config('broadcasting.connections.reverb.key', '');
 
                 return response()->json([

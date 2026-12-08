@@ -45,6 +45,8 @@ class DriverProfile extends Model
         'last_latitude',
         'last_longitude',
         'last_online_at',
+        'ai_check',
+        'ai_checked_at',
     ];
 
     protected function casts(): array
@@ -58,6 +60,8 @@ class DriverProfile extends Model
             'last_latitude' => 'decimal:7',
             'last_longitude' => 'decimal:7',
             'last_online_at' => 'datetime',
+            'ai_check' => 'array',
+            'ai_checked_at' => 'datetime',
         ];
     }
 

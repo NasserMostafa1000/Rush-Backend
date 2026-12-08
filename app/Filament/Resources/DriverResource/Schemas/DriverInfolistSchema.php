@@ -30,6 +30,18 @@ final class DriverInfolistSchema
                         ->columnSpanFull(),
                 ]),
 
+            Infolists\Components\Section::make(__('admin.ai_check.section'))
+                ->icon('heroicon-o-sparkles')
+                ->schema([
+                    Infolists\Components\ViewEntry::make('ai_check')
+                        ->label('')
+                        ->view('filament.resources.drivers.ai-check')
+                        ->viewData(fn (Infolists\Components\ViewEntry $component): array => [
+                            'profile' => $component->getRecord()?->driverProfile,
+                        ])
+                        ->columnSpanFull(),
+                ]),
+
             Infolists\Components\Section::make(__('admin.sections.driver_details'))
                 ->schema([
                     Infolists\Components\TextEntry::make('name')->label(__('admin.fields.name')),

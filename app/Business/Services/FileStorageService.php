@@ -152,6 +152,27 @@ class FileStorageService
     }
 
     /**
+     * The stored file's bytes and type, for sending to a service that reads documents.
+     *
+     * @return array{bytes: string, mime: string}|null
+     */
+    public function contents(?string $relativePath): ?array
+    {
+        if ($relativePath === null || $relativePath === '' || $this->isFake()
+            || preg_match('#^https?://#i', $relativePath) === 1) {
+            return null;
+        }
+        $path = $this->resolveExistingPath(ltrim($relativePath, '/'));
+        if ($path === null) {
+            return null;
+        }
+        $disk = Storage::disk($this->disk());
+        $bytes = $disk->get($path);
+
+        return is_string($bytes) ? ['bytes' => $bytes, 'mime' => (string) ($disk->mimeType($path) ?: 'image/jpeg')] : null;
+    }
+
+    /**
      * Prefer an on-disk path; tolerate legacy keys that omit/include MEDIA_ROOT.
      */
     private function resolveExistingPath(string $path): ?string
