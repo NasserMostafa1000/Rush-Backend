@@ -5,6 +5,7 @@ namespace App\Business\Presenters;
 use App\Business\Services\CloudflareR2Service;
 use App\Business\Services\PaymentService;
 use App\Business\Support\OrderRoute;
+use App\Business\Support\TripRules;
 use App\Data\Models\DriverVehicle;
 use App\Data\Models\Order;
 use App\Data\Models\OrderDetail;
@@ -68,6 +69,17 @@ class OrderApiPresenter
             'loyalty_points_redeemed' => (int) $order->loyalty_points_redeemed,
             'promo_code' => $order->promoCode?->code,
             'total' => (string) $order->total,
+            'per_km_rate' => $order->per_km_rate !== null ? (string) $order->per_km_rate : null,
+            'distance_fee' => $order->distance_fee !== null ? (string) $order->distance_fee : null,
+            'vehicle_fee' => $order->vehicle_fee !== null ? (string) $order->vehicle_fee : null,
+            'app_commission' => $order->app_commission !== null ? (string) $order->app_commission : null,
+            'location_change_fee' => $order->location_change_fee !== null ? (string) $order->location_change_fee : null,
+            'location_change_km' => $order->location_change_km !== null ? (string) $order->location_change_km : null,
+            'return_distance_km' => $order->return_distance_km !== null ? (string) $order->return_distance_km : null,
+            'return_distance_fee' => $order->return_distance_fee !== null ? (string) $order->return_distance_fee : null,
+            'cancellation_fee_total' => $order->cancellation_fee_total !== null ? (string) $order->cancellation_fee_total : null,
+            'pricing_breakdown' => $order->pricing_breakdown,
+            'offer_search_radius_m' => $order->offer_search_radius_m !== null ? (int) $order->offer_search_radius_m : null,
             'estimated_pickup_minutes' => $order->estimated_pickup_minutes,
             'estimated_delivery_minutes' => $order->estimated_delivery_minutes,
             'rating' => $order->rating,
@@ -75,9 +87,14 @@ class OrderApiPresenter
             'delivery_proof_path' => $order->delivery_proof_path,
             'delivery_proof_url' => $this->r2->url($order->delivery_proof_path),
             'picked_up_at' => $order->picked_up_at?->utc()->toIso8601String(),
+            'dropoff_wait_started_at' => $order->dropoff_wait_started_at?->utc()->toIso8601String(),
+            'dropoff_wait_minutes' => TripRules::dropoffWaitMinutes(),
+            'can_driver_cancel' => $this->canDriverCancel($order),
+            'can_change_dropoff' => $this->canChangeDropoff($order),
             'delivered_at' => $order->delivered_at?->utc()->toIso8601String(),
             'can_cancel' => OrderStatus::isCancellable((int) $order->status_id),
             'cancellation_reason' => $order->cancellation_reason,
+            'cancelled_by' => $order->cancelled_by,
             'cancelled_at' => $order->cancelled_at?->utc()->toIso8601String(),
             'refund_status' => $order->refund_status,
             'driver_id' => $order->driver?->public_id,
@@ -144,11 +161,39 @@ class OrderApiPresenter
                     'receiver_phone' => $d->receiver_phone,
                     'inside_the_package' => $d->inside_the_package,
                     'picked_up_at' => $d->picked_up_at?->utc()->toIso8601String(),
+                    'pickup_arrived_at' => $d->pickup_arrived_at?->utc()->toIso8601String(),
+                    'dropoff_arrived_at' => $d->dropoff_arrived_at?->utc()->toIso8601String(),
                     'delivered_at' => $d->delivered_at?->utc()->toIso8601String(),
                     'delivery_proof_url' => $this->r2->url($d->delivery_proof_path),
                 ];
             })->values()->all(),
         ];
+    }
+
+    private function canDriverCancel(Order $order): bool
+    {
+        if ((int) $order->status_id !== OrderStatus::PICKED_UP) {
+            return false;
+        }
+        if ($order->dropoff_wait_started_at === null) {
+            return false;
+        }
+
+        return $order->dropoff_wait_started_at
+            ->copy()
+            ->addMinutes(TripRules::dropoffWaitMinutes())
+            ->lte(now('UTC'));
+    }
+
+    private function canChangeDropoff(Order $order): bool
+    {
+        if ((int) $order->status_id !== OrderStatus::PICKED_UP) {
+            return false;
+        }
+
+        return $order->details->contains(
+            fn (OrderDetail $d) => $d->dropoff_arrived_at !== null && $d->delivered_at === null
+        );
     }
 
     /**

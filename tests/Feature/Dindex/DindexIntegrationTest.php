@@ -8,6 +8,7 @@ use App\Data\Models\DriverProfile;
 use App\Data\Models\User;
 use App\Data\Models\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -113,5 +114,103 @@ class DindexIntegrationTest extends TestCase
 
         $this->actingAs(User::factory()->create(['user_role_id' => UserRole::PERSONAL]))
             ->getJson('/admin/agent/conversations')->assertForbidden();
+    }
+
+    public function test_signed_scheduled_task_mcp_calls_are_accepted(): void
+    {
+        $admin = User::factory()->create(['user_role_id' => UserRole::ADMIN]);
+        $customer = AdminAgentToken::customerId($admin);
+        $t = time();
+        $idem = 'sched-1';
+        $tool = 'create_promo_code';
+        $text = implode('.', [$t, 'scheduled_task', $customer, $idem, $tool]);
+        $sig = 'v1='.hash_hmac('sha256', $text, 'whsec_test');
+
+        $reply = $this->rpc([
+            'method' => 'tools/call',
+            'params' => [
+                'name' => $tool,
+                'arguments' => [
+                    'code' => 'SCHED10',
+                    'type' => 'percent',
+                    'value' => 10,
+                    'starts_at' => '2026-12-10',
+                    'expires_at' => '2026-12-31',
+                ],
+                '_meta' => [
+                    'dindex/customer' => $customer,
+                    'dindex/initiator' => 'scheduled_task',
+                    'dindex/timestamp' => $t,
+                    'dindex/idempotency-key' => $idem,
+                    'dindex/signature' => $sig,
+                ],
+            ],
+        ])->assertOk();
+
+        $this->assertFalse((bool) $reply->json('result.isError'));
+        $this->assertDatabaseHas('promo_codes', ['code' => 'SCHED10']);
+    }
+
+    public function test_dindex_webhook_verifies_signature_and_notifies_admin(): void
+    {
+        $admin = User::factory()->create(['user_role_id' => UserRole::ADMIN]);
+        $payload = json_encode([
+            'id' => 'evt_1',
+            'type' => 'task.completed',
+            'createdAt' => now()->toIso8601String(),
+            'data' => [
+                'customerId' => AdminAgentToken::customerId($admin),
+                'conversationId' => 'c1',
+                'message' => 'Your scheduled report is ready.',
+                'taskId' => 'task_1',
+            ],
+        ], JSON_THROW_ON_ERROR);
+        $t = (string) time();
+        $sig = 't='.$t.',v1='.hash_hmac('sha256', $t.'.'.$payload, 'whsec_test');
+
+        $this->call(
+            'POST',
+            '/api/dindex/webhook',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_X_DINDEX_SIGNATURE' => $sig,
+                'HTTP_X_DINDEX_EVENT' => 'task.completed',
+                'HTTP_X_DINDEX_DELIVERY' => 'del_1',
+            ],
+            $payload,
+        )->assertOk();
+
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $admin->id,
+            'title_en' => 'Scheduled task done',
+        ]);
+
+        $this->assertTrue(Cache::has('dindex:agent:inbox:'.$admin->id));
+        $this->actingAs($admin)
+            ->getJson(route('admin.agent.inbox'))
+            ->assertOk()
+            ->assertJsonPath('unread', 1)
+            ->assertJsonPath('conversationId', 'c1');
+        $this->actingAs($admin)
+            ->postJson(route('admin.agent.inbox.ack'))
+            ->assertOk()
+            ->assertJsonPath('unread', 0);
+
+        $this->call(
+            'POST',
+            '/api/dindex/webhook',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_X_DINDEX_SIGNATURE' => 't='.$t.',v1=bad',
+                'HTTP_X_DINDEX_EVENT' => 'task.completed',
+            ],
+            $payload,
+        )->assertUnauthorized();
     }
 }

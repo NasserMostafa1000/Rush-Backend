@@ -40,6 +40,7 @@ class AuthService
         ?float $latitude = null,
         ?float $longitude = null,
         ?string $licenseNumber = null,
+        ?string $otpToken = null,
     ): array {
         $request = new AuthRequest(
             loginProviderName: $loginProviderName,
@@ -49,6 +50,7 @@ class AuthService
             preferredLanguage: $preferredLanguage,
             name: $name,
             inviteCode: $inviteCode,
+            otpToken: $otpToken,
         );
 
         $user = $this->factory->make($loginProviderName)->register($request);
@@ -107,7 +109,12 @@ class AuthService
             $query->where('user_role_id', UserRole::idFromCode($userType));
         }
 
-        return ['exists' => $query->exists()];
+        $user = $query->first();
+
+        return [
+            'exists' => $user !== null,
+            'user_type' => $user ? UserRole::codeFromId((int) $user->user_role_id) : null,
+        ];
     }
 
     /**
@@ -121,17 +128,19 @@ class AuthService
         ?float $longitude = null,
         ?string $userType = null,
         ?string $inviteCode = null,
+        ?string $otpToken = null,
     ): array {
         $request = new AuthRequest(
             loginProviderName: $loginProviderName,
             token: $token,
             phone: $phone,
             userType: $userType,
+            otpToken: $otpToken,
         );
 
         $startedAt = now()->subSecond();
         $user = $this->factory->make($loginProviderName)->login($request);
-        // Social login creates the account on first use; link it to the inviter then.
+        // Social registration can still finish an invite link when login opens a just-created row.
         if ($inviteCode && $user->created_at?->gte($startedAt)) {
             $this->finalizeNewUser($user, $inviteCode, null);
         }

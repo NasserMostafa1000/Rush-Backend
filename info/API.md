@@ -20,8 +20,8 @@ Flutter computes order totals from service prices. Backend does **not** reprice;
 
 | Method | Path | Auth | Notes |
 |--------|------|------|-------|
-| POST | `/auth/register` | no | `login_provider_name`, `token?`, `phone?`, `user_type`, `preferred_language?`, `invite_code?`, `license_image?` (required for **store**), `latitude?`, `longitude?` |
-| POST | `/auth/login` | no | returns full profile for **personal / store / driver** (no OTP). Drivers should send `latitude`/`longitude` on open/login |
+| POST | `/auth/register` | no | `login_provider_name`, `token?`, `otp_token?`, `phone`, `user_type`, `preferred_language?`, `invite_code?`, `license_image?` (required for **store**), `latitude?`, `longitude?`. Phone registration sends the Firebase phone token in `token`. Social registration sends the provider token in `token` and the Firebase phone token in `otp_token`. |
+| POST | `/auth/login` | no | phone and social login require the SMS-verified phone. Social login sends `token` (provider) and `otp_token` (Firebase phone ID token). Missing accounts return `account_not_found`. Drivers should send `latitude`/`longitude` on open/login |
 | GET | `/auth/me` | Bearer | full profile (`driver` + `location` when available) |
 | POST | `/auth/logout` | Bearer | |
 | PATCH | `/auth/language` | Bearer | `en` / `ar` |
@@ -55,8 +55,10 @@ Driver registration creates `driver_profiles` (`incomplete`); complete via Drive
 | GET | `/driver/orders/{id}` | Driver | full order + all `details` (multi-store) while `awaiting_driver` or assigned |
 | POST | `/driver/orders/{id}/accept` | Driver | race-safe (`lockForUpdate` + atomic claim) → `driver_assigned` (409 if already taken) |
 | POST | `/driver/orders/{id}/reject` | Driver | decline offer for this driver only; order stays `awaiting_driver` for others |
-| POST | `/driver/orders/{id}/picked-up` | Driver | optional `detail_id` completes that pickup only; → `picked_up` after the last one |
-| POST | `/driver/orders/{id}/delivered` | Driver | multipart optional `proof_image`, optional `detail_id` completes that drop-off only; after the last one → `delivered` (snapshots admin `earnings_per_delivery` onto order) |
+| POST | `/driver/orders/{id}/arrive` | Driver | body: `stop_type` (`pickup`\|`dropoff`), `latitude`, `longitude`, optional `detail_id`. Must be within geofence (default 500 m) or `too_far_from_stop`. Sets stop `arrived_at`; dropoff arrive starts the wait-to-cancel clock |
+| POST | `/driver/orders/{id}/cancel` | Driver | after dropoff arrive + wait (default 15 min) while `picked_up`; body: `latitude`, `longitude`, optional `reason`. Return fee = ceil(max(km,1)) × per-km + app commission; `cancelled_by=driver` |
+| POST | `/driver/orders/{id}/picked-up` | Driver | optional `detail_id` completes that pickup only; requires prior `/arrive` at pickup; → `picked_up` after the last one |
+| POST | `/driver/orders/{id}/delivered` | Driver | multipart optional `proof_image`, optional `detail_id` completes that drop-off only; requires prior `/arrive` at dropoff; after the last one → `delivered` (snapshots admin `earnings_per_delivery` onto order) |
 | GET | `/driver/earnings` | Driver | dashboard: `earnings_per_delivery` (admin), delivery earnings, tips, total |
 | GET/PUT | `/admin/driver-earnings` | Admin | set `{ earnings_per_delivery }` used for each completed delivery |
 
@@ -81,7 +83,10 @@ Flutter flow for card payments:
 | GET | `/orders/{id}/tracking` | Bearer | poll: status + driver + `driver_location` (only while a driver is on the order) + `stops` + `next_stop` (where the driver is heading) |
 | GET | `/orders/{id}/payment-status` | Bearer | poll until Stripe webhook confirms |
 | POST | `/orders/{id}/cancel` | Bearer | Body `{ cancellation_reason }` **required**. Only before driver accepts (`awaiting_driver` etc, see `can_cancel`). Paid card → Stripe refund to original method (`refund_status=refunded`) |
+| PATCH | `/orders/{id}/dropoff` | Bearer | Recipient/customer moves dropoff after driver arrived at delivery; body lat/lng + optional address fields; charges extra km × per-km |
 | POST | `/orders/{id}/rate` | Bearer | `{ rating: 1-5, comment? }` |
+
+Offer search starts at **5 km** and expands **+5 km every 30s** (no cap) while `awaiting_driver` via `rush:process-awaiting-driver-offers` (scheduled every 30s). Order JSON includes fee lines (`per_km_rate`, `distance_fee`, `vehicle_fee`, `app_commission`, `location_change_*`, `return_*`, `pricing_breakdown`), `offer_search_radius_m`, `can_change_dropoff`, `can_driver_cancel`, `dropoff_wait_started_at`.
 
 Order statuses: `pending_payment → awaiting_driver → driver_assigned → picked_up → delivered` (+ `cancelled`).
 | POST | `/webhooks/stripe` | Stripe sig | marks payment paid → order confirmed |

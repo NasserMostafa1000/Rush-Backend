@@ -51,4 +51,6 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])
         Route::get('conversations/{conversation}/messages', 'messages')
             ->where('conversation', '[A-Za-z0-9-]+')
             ->name('admin.agent.messages');
+        Route::get('inbox', 'inbox')->name('admin.agent.inbox');
+        Route::post('inbox/ack', 'ackInbox')->name('admin.agent.inbox.ack');
     });

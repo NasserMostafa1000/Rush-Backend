@@ -182,6 +182,10 @@ class NotificationService
     private function inferCategory(?string $route, array $data): string
     {
         $type = strtolower((string) ($data['type'] ?? ''));
+        $source = strtolower((string) ($data['source'] ?? ''));
+        if ($source === 'dindex' || str_starts_with($type, 'task.') || $type === 'agent.message') {
+            return 'Ask AI';
+        }
         if (str_contains($type, 'payout') || str_contains($type, 'earning') || str_contains($type, 'wallet')) {
             return 'Earnings';
         }

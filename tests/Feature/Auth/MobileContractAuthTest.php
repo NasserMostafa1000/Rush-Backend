@@ -98,7 +98,9 @@ class MobileContractAuthTest extends TestCase
 
         $this->postJson('/api/v1/auth/phone/check', [
             'phone' => '+971501112233',
-        ])->assertOk()->assertJsonPath('exists', true);
+        ])->assertOk()
+            ->assertJsonPath('exists', true)
+            ->assertJsonPath('user_type', 'driver');
 
         $this->postJson('/api/v1/auth/phone/check', [
             'phone' => '+971501112233',

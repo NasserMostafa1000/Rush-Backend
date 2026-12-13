@@ -28,7 +28,11 @@
       this.muteBtn = this.box.querySelector('[data-call-mute]');
       this.box.querySelector('[data-call-end]').onclick = () => this.hangUp();
       this.muteBtn.onclick = () => this.toggleMute();
-      chat.root.querySelectorAll('[data-call-start]').forEach((b) => (b.onclick = () => this.start()));
+      // Composer mic uses chat.actionBtn click; keep legacy [data-call-start] for any leftover buttons.
+      chat.root.querySelectorAll('[data-call-start]').forEach((b) => {
+        if (b.matches('[data-composer-action]')) return;
+        b.onclick = () => this.start();
+      });
     }
 
     setState(state, text) {

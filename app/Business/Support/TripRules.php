@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Business\Support;
+
+use App\Data\Models\AppSetting;
+use App\Data\Models\Order;
+use App\Data\Models\Service;
+
+/** Shared knobs for offer radius, geofence, wait-to-cancel, and app fee. */
+final class TripRules
+{
+    public const APP_COMMISSION_AED = 5.0;
+
+    public const DEFAULT_OFFER_RADIUS_M = 5000;
+
+    public const DEFAULT_EXPAND_STEP_M = 5000;
+
+    public const DEFAULT_EXPAND_INTERVAL_SECONDS = 30;
+
+    public const DEFAULT_ARRIVAL_GEOFENCE_M = 500;
+
+    public const DEFAULT_DROPOFF_WAIT_MINUTES = 15;
+
+    public const MIN_BILLABLE_KM = 1.0;
+
+    public static function offerExpandStepMeters(): int
+    {
+        return max(1000, AppSetting::intValue('order.offer_expand_step_meters', self::DEFAULT_EXPAND_STEP_M));
+    }
+
+    public static function offerExpandIntervalSeconds(): int
+    {
+        return max(10, AppSetting::intValue('order.offer_expand_interval_seconds', self::DEFAULT_EXPAND_INTERVAL_SECONDS));
+    }
+
+    public static function arrivalGeofenceMeters(): int
+    {
+        return max(50, AppSetting::intValue('order.arrival_geofence_meters', self::DEFAULT_ARRIVAL_GEOFENCE_M));
+    }
+
+    public static function dropoffWaitMinutes(): int
+    {
+        return max(1, AppSetting::intValue('order.dropoff_wait_minutes', self::DEFAULT_DROPOFF_WAIT_MINUTES));
+    }
+
+    public static function appCommission(): float
+    {
+        $raw = AppSetting::getValue('order.app_commission_aed');
+        if ($raw === null || $raw === '') {
+            return self::APP_COMMISSION_AED;
+        }
+
+        return max(0.0, round((float) $raw, 2));
+    }
+
+    /** Per-km rate from the order's service + delivery speed on the first detail. */
+    public static function perKmRateFor(Order $order): float
+    {
+        if ($order->per_km_rate !== null) {
+            return (float) $order->per_km_rate;
+        }
+
+        $order->loadMissing(['service', 'details.deliverySpeed']);
+        $service = $order->service;
+        if (! $service instanceof Service) {
+            return 0.0;
+        }
+
+        $speed = strtolower((string) ($order->details->first()?->deliverySpeed?->code ?? 'standard'));
+        $rate = $speed === 'rush'
+            ? (float) ($service->rushing_time_price ?? $service->standard_price ?? 0)
+            : (float) ($service->standard_price ?? 0);
+
+        return round($rate, 2);
+    }
+
+    public static function billableKm(float $km): float
+    {
+        return max(self::MIN_BILLABLE_KM, round($km, 2));
+    }
+
+    /** Return-trip billing: ceil of at least 1 km. */
+    public static function billableKmCeil(float $km): float
+    {
+        return (float) max(1, (int) ceil(max(0.0, $km)));
+    }
+
+    public static function distanceFee(float $km, float $perKm): float
+    {
+        return round(self::billableKm($km) * $perKm, 2);
+    }
+
+    public static function returnDistanceFee(float $km, float $perKm): float
+    {
+        return round(self::billableKmCeil($km) * $perKm, 2);
+    }
+}

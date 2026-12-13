@@ -114,4 +114,26 @@ trait CreatesDriverOrders
 
         return $res->json('order.id');
     }
+
+    /** Geofenced arrive near the given stop coords (defaults near test pickup/dropoff). */
+    private function arriveAtStop(
+        string $orderId,
+        string $stopType,
+        ?string $detailId = null,
+        ?float $lat = null,
+        ?float $lng = null,
+    ): void {
+        $lat ??= $stopType === 'pickup' ? 25.1001 : 25.3001;
+        $lng ??= $stopType === 'pickup' ? 55.2001 : 55.4001;
+        $payload = [
+            'stop_type' => $stopType,
+            'latitude' => $lat,
+            'longitude' => $lng,
+        ];
+        if ($detailId !== null) {
+            $payload['detail_id'] = $detailId;
+        }
+        $this->postJson('/api/v1/driver/orders/'.$orderId.'/arrive', $payload)
+            ->assertOk();
+    }
 }

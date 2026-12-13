@@ -141,11 +141,13 @@ class OrderJourneyTest extends TestCase
         [$pickup, $first, $last] = array_map(fn ($s) => $s['detail_ids'][0], $stops);
 
         $actAsDriver();
+        $this->arriveAtStop($id, 'pickup', $pickup);
         $this->postJson("/api/v1/driver/orders/{$id}/picked-up", ['detail_id' => $pickup])->assertOk()->assertJsonPath('order.status', 'picked_up');
         $this->assertSame(['type' => 'dropoff', 'index' => 1, 'total' => 2, 'name' => 'B'], $at());
 
         $actAsDriver();
         $this->postJson("/api/v1/driver/orders/{$id}/delivered", ['detail_id' => $last])->assertStatus(409)->assertJsonPath('code', 'invalid_stop');
+        $this->arriveAtStop($id, 'dropoff', $first, 25.3001, 55.4001);
         $this->postJson("/api/v1/driver/orders/{$id}/delivered", ['detail_id' => $first])->assertOk()->assertJsonPath('order.status', 'picked_up');
         // A retry after a lost reply changes nothing and repeats no message.
         $this->postJson("/api/v1/driver/orders/{$id}/delivered", ['detail_id' => $first])->assertOk();
@@ -155,6 +157,7 @@ class OrderJourneyTest extends TestCase
         $this->assertSame(0, AppNotification::query()->where('user_id', $second->id)->count());
 
         $actAsDriver();
+        $this->arriveAtStop($id, 'dropoff', $last, 25.3101, 55.4101);
         $this->postJson("/api/v1/driver/orders/{$id}/delivered", ['detail_id' => $last])->assertOk()->assertJsonPath('order.status', 'delivered');
         $this->assertSame(1, AppNotification::query()->where('user_id', $customer->id)->where('data->type', 'order_delivered')->count());
         $this->assertSame(1, AppNotification::query()->where('user_id', $second->id)->count());
@@ -178,10 +181,13 @@ class OrderJourneyTest extends TestCase
         $stops = $this->postJson("/api/v1/driver/orders/{$id}/accept")->assertOk()->json('order.stops');
         $this->assertSame(['pickup', 'pickup', 'dropoff'], array_column($stops, 'type'));
 
+        $this->arriveAtStop($id, 'pickup', $stops[0]['detail_ids'][0], 25.1001, 55.2001);
         $this->postJson("/api/v1/driver/orders/{$id}/picked-up", ['detail_id' => $stops[0]['detail_ids'][0]])
             ->assertOk()->assertJsonPath('order.status', 'driver_assigned')->assertJsonPath('order.next_stop.name', 'Store B');
+        $this->arriveAtStop($id, 'pickup', $stops[1]['detail_ids'][0], 25.1021, 55.2031);
         $this->postJson("/api/v1/driver/orders/{$id}/picked-up", ['detail_id' => $stops[1]['detail_ids'][0]])
             ->assertOk()->assertJsonPath('order.status', 'picked_up')->assertJsonPath('order.next_stop.type', 'dropoff');
+        $this->arriveAtStop($id, 'dropoff', $stops[2]['detail_ids'][0]);
         $this->postJson("/api/v1/driver/orders/{$id}/delivered", ['detail_id' => $stops[2]['detail_ids'][0]])
             ->assertOk()->assertJsonPath('order.status', 'delivered');
     }

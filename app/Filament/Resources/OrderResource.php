@@ -118,6 +118,33 @@ class OrderResource extends Resource
                         Forms\Components\TextInput::make('total')
                             ->numeric()
                             ->rushHelp('Final amount charged/collected.', 'المبلغ النهائي المحصّل.'),
+                        Forms\Components\TextInput::make('per_km_rate')
+                            ->numeric()
+                            ->rushHelp('Service per-km rate snapshotted on the order.', 'سعر الكيلومتر المثبت على الطلب.'),
+                        Forms\Components\TextInput::make('distance_fee')
+                            ->numeric()
+                            ->rushHelp('Distance × per-km fee.', 'رسوم المسافة × سعر الكم.'),
+                        Forms\Components\TextInput::make('vehicle_fee')
+                            ->numeric()
+                            ->rushHelp('Vehicle surcharge.', 'رسوم المركبة الإضافية.'),
+                        Forms\Components\TextInput::make('app_commission')
+                            ->numeric()
+                            ->rushHelp('Flat app commission (AED 5 default).', 'عمولة التطبيق الثابتة (5 درهم افتراضياً).'),
+                        Forms\Components\TextInput::make('location_change_km')
+                            ->numeric()
+                            ->rushHelp('Extra km from dropoff changes.', 'كيلومترات إضافية من تغيير موقع التسليم.'),
+                        Forms\Components\TextInput::make('location_change_fee')
+                            ->numeric()
+                            ->rushHelp('Fee from dropoff location changes.', 'رسوم تغيير موقع التسليم.'),
+                        Forms\Components\TextInput::make('return_distance_km')
+                            ->numeric()
+                            ->rushHelp('Return trip km when driver cancels at dropoff.', 'كم الإرجاع عند إلغاء السائق عند التسليم.'),
+                        Forms\Components\TextInput::make('return_distance_fee')
+                            ->numeric()
+                            ->rushHelp('Return distance fee portion.', 'جزء رسوم مسافة الإرجاع.'),
+                        Forms\Components\TextInput::make('cancellation_fee_total')
+                            ->numeric()
+                            ->rushHelp('Total driver-cancel return fee (distance + commission).', 'إجمالي رسوم إلغاء السائق (مسافة + عمولة).'),
                         Forms\Components\TextInput::make('driver_earning_amount')
                             ->numeric()
                             ->rushHelp('Driver pay snapshotted at delivery.', 'أجر السائق المثبت عند التسليم.'),
@@ -143,6 +170,13 @@ class OrderResource extends Resource
                         Forms\Components\TextInput::make('distance_km')
                             ->numeric()
                             ->rushHelp('Estimated trip distance in km.', 'مسافة الرحلة التقديرية بالكم.'),
+                        Forms\Components\TextInput::make('offer_search_radius_m')
+                            ->numeric()
+                            ->rushHelp('Current driver offer search radius in meters.', 'نصف قطر البحث الحالي عن السائقين بالأمتار.'),
+                        Forms\Components\DateTimePicker::make('dropoff_wait_started_at')
+                            ->rushHelp('When the driver arrived at dropoff (wait-to-cancel clock).', 'متى وصل السائق للتسليم (بداية انتظار الإلغاء).'),
+                        Forms\Components\TextInput::make('cancelled_by')
+                            ->rushHelp('Who cancelled: customer, driver, or system.', 'من ألغى: عميل أو سائق أو النظام.'),
                         Forms\Components\TextInput::make('rating')
                             ->numeric()
                             ->minValue(1)
@@ -151,6 +185,11 @@ class OrderResource extends Resource
                         Forms\Components\Textarea::make('rating_comment')
                             ->columnSpanFull()
                             ->rushHelp('Optional rating comment.', 'تعليق التقييم الاختياري.'),
+                        Forms\Components\Textarea::make('pricing_breakdown')
+                            ->formatStateUsing(fn ($state) => is_array($state) ? json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : $state)
+                            ->rows(8)
+                            ->columnSpanFull()
+                            ->rushHelp('Structured fee lines JSON.', 'بنود الرسوم بصيغة JSON.'),
                         Forms\Components\TextInput::make('delivery_proof_path')
                             ->columnSpanFull()
                             ->rushHelp('R2 path of delivery proof image.', 'مسار R2 لصورة إثبات التسليم.'),

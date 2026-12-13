@@ -128,6 +128,23 @@ class OrderController extends Controller
         );
     }
 
+    public function changeDropoff(Request $request, string $order)
+    {
+        $data = $request->validate([
+            'detail_id' => ['nullable', 'string', 'max:20'],
+            'dropoff_latitude' => ['required', 'numeric', 'between:-90,90'],
+            'dropoff_longitude' => ['required', 'numeric', 'between:-180,180'],
+            'dropoff_address' => ['nullable', 'string', 'max:255'],
+            'dropoff_building_name' => ['nullable', 'string', 'max:120'],
+            'dropoff_apartment_number' => ['nullable', 'string', 'max:40'],
+            'dropoff_notes' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        return response()->json(
+            $this->orders->changeDropoff($request->user(), $order, $data)
+        );
+    }
+
     public function rate(Request $request, string $order)
     {
         $data = $request->validate([

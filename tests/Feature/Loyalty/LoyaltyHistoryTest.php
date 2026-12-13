@@ -162,7 +162,7 @@ class LoyaltyHistoryTest extends TestCase
             'user_type' => 'personal',
         ];
 
-        $this->postJson('/api/v1/auth/login', $payload + ['invite_code' => 'shareme1'])->assertOk();
+        $this->postJson('/api/v1/auth/register', $payload + ['invite_code' => 'shareme1'])->assertCreated();
         $user = User::query()->where('email', 'invitee@example.com')->firstOrFail();
         $this->assertSame($inviter->id, $user->invited_by_user_id);
 

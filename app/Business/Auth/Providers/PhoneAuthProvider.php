@@ -61,6 +61,10 @@ class PhoneAuthProvider implements AuthProviderInterface
         if (! $user) {
             throw ApiException::make('account_not_found', 'No account found for this phone. Register first.', 404);
         }
+        if (in_array($request->userType, ['personal', 'store', 'driver'], true)
+            && (int) $user->user_role_id !== UserRole::idFromCode($request->userType)) {
+            throw ApiException::make('account_type_mismatch', app()->getLocale() === 'ar' ? 'هذا الرقم مسجّل بنوع حساب مختلف. اختر نوع الحساب الصحيح.' : 'This number is registered as a different account type. Choose the correct account type.', 409);
+        }
 
         $this->assertOtpIfRequired($phone, $request->token);
 

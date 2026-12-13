@@ -22,7 +22,12 @@ class AgentPageTest extends TestCase
                 ['type' => 'driving_license', 'readable' => false, 'checks' => [['field' => 'name', 'found' => 'X', 'result' => 'match']], 'issues' => ['blurry']],
             ]], 'ai_checked_at' => now()]);
 
-        $this->actingAs($admin)->get('/admin/ai-agent')->assertOk()->assertSee('data-rush-agent', false)->assertSee('rush-agent/chat.js', false);
+        $this->actingAs($admin)->get('/admin/ai-agent')
+            ->assertOk()
+            ->assertSee('data-ra-toggle', false)
+            ->assertSee('data-rush-agent', false)
+            ->assertSee('rush-agent/drawer.js', false)
+            ->assertSee('Ask AI', false);
         $this->actingAs($admin)->get('/admin/drivers/'.$driver->public_id)->assertOk()->assertSee('Licence photo is blurry.');
         $this->actingAs($admin)->get('/admin/drivers')->assertOk();
     }

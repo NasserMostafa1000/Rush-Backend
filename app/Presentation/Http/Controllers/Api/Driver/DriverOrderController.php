@@ -67,6 +67,46 @@ class DriverOrderController extends Controller
         );
     }
 
+    public function arrive(Request $request, string $order)
+    {
+        $data = $request->validate([
+            'stop_type' => ['required', 'string', 'in:pickup,dropoff'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'detail_id' => ['nullable', 'string', 'max:20'],
+        ]);
+
+        return response()->json(
+            $this->driverOrders->markArrived(
+                $request->user(),
+                $order,
+                $data['stop_type'],
+                (float) $data['latitude'],
+                (float) $data['longitude'],
+                $data['detail_id'] ?? null,
+            )
+        );
+    }
+
+    public function cancel(Request $request, string $order)
+    {
+        $data = $request->validate([
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        return response()->json(
+            $this->driverOrders->cancelAfterDropoffWait(
+                $request->user(),
+                $order,
+                (float) $data['latitude'],
+                (float) $data['longitude'],
+                $data['reason'] ?? null,
+            )
+        );
+    }
+
     public function pickedUp(Request $request, string $order)
     {
         $data = $request->validate(['detail_id' => ['nullable', 'string', 'max:20']]);

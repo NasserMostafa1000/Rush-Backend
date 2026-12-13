@@ -9,15 +9,21 @@
       this.cfg = JSON.parse(root.dataset.config || '{}');
       this.log = root.querySelector('.ra-log');
       this.input = root.querySelector('.ra-input');
-      this.sendBtn = root.querySelector('.ra-send');
+      this.composer = root.querySelector('.ra-composer');
+      this.actionBtn = root.querySelector('[data-composer-action]');
+      this.sendBtn = this.actionBtn;
       this.replyBar = root.querySelector('.ra-replying');
       this.list = root.querySelector('.ra-list');
       this.conversationId = null;
       this.busy = false;
       this.replyTo = null;
+      this.lastMessageAt = null;
+      this.seenInboxAt = null;
       this.bind();
+      this.syncAction();
       this.welcome();
       this.loadConversations();
+      this.startInboxWatch();
     }
 
     headers(json) {
@@ -27,11 +33,22 @@
     }
 
     bind() {
-      this.root.querySelector('.ra-composer').addEventListener('submit', (e) => { e.preventDefault(); this.submit(); });
-      this.input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.submit(); }
+      this.composer.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (this.hasText()) this.submit();
       });
-      this.input.addEventListener('input', () => this.grow());
+      this.actionBtn?.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (this.hasText()) this.submit();
+        else this.voice?.start();
+      });
+      this.input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+          e.preventDefault();
+          if (this.hasText()) this.submit();
+        }
+      });
+      this.input.addEventListener('input', () => { this.grow(); this.syncAction(); });
       this.root.querySelectorAll('[data-new-chat]').forEach((b) => b.addEventListener('click', () => this.reset()));
       this.root.querySelector('[data-toggle-side]')?.addEventListener('click', () => this.root.classList.toggle('is-side-open'));
       this.replyBar.querySelector('button').addEventListener('click', () => this.setReplyTo(null));
@@ -39,13 +56,137 @@
         const c = e.target.closest('[data-copy]');
         if (c) RA.copy(c.getAttribute('data-copy'), c);
         const s = e.target.closest('[data-suggest]');
-        if (s) { this.input.value = s.textContent.trim(); this.submit(); }
+        if (s) { this.input.value = s.textContent.trim(); this.syncAction(); this.submit(); }
       });
+      this.root.addEventListener('ra:opened', () => this.onDrawerOpened());
+    }
+
+    fabBadge() {
+      return document.querySelector('[data-ra-badge]');
+    }
+
+    drawerOpen() {
+      return this.root.classList.contains('is-open');
+    }
+
+    setBadge(on) {
+      const b = this.fabBadge();
+      if (!b) return;
+      b.hidden = !on;
+      b.textContent = on ? '1' : '';
+    }
+
+    startInboxWatch() {
+      if (!this.cfg.routes?.inbox) return;
+      const tick = () => this.pollInbox();
+      tick();
+      this._inboxTimer = setInterval(tick, 8000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') tick();
+      });
+    }
+
+    async pollInbox() {
+      if (this.busy) return;
+      try {
+        if (this.cfg.routes?.inbox) {
+          const res = await fetch(this.cfg.routes.inbox, { headers: this.headers(true), credentials: 'same-origin' });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.unread > 0 && data.at !== this.seenInboxAt) {
+            if (this.drawerOpen()) await this.applyInbox(data);
+            else {
+              this.setBadge(true);
+              this.pendingInbox = data;
+            }
+          } else if (res.ok && !(data.unread > 0)) {
+            this.setBadge(false);
+          }
+        }
+        // Open chat: pick up scheduled replies even if the webhook hint was already cleared.
+        if (this.drawerOpen() && this.conversationId) await this.refreshOpenChat();
+      } catch (_) { /* keep quiet; next tick retries */ }
+    }
+
+    async onDrawerOpened() {
+      const data = this.pendingInbox;
+      this.pendingInbox = null;
+      this.setBadge(false);
+      if (data?.unread) await this.applyInbox(data);
+      else if (this.conversationId) await this.refreshOpenChat();
+    }
+
+    async applyInbox(data) {
+      const id = data.conversationId;
+      if (id && id !== this.conversationId) {
+        await this.open(id);
+      } else if (this.conversationId) {
+        await this.refreshOpenChat();
+      } else if (id) {
+        await this.open(id);
+      }
+      await this.ackInbox(data.at);
+      this.loadConversations();
+    }
+
+    async ackInbox(at) {
+      this.seenInboxAt = at || this.seenInboxAt;
+      this.setBadge(false);
+      if (!this.cfg.routes?.inboxAck) return;
+      try {
+        await fetch(this.cfg.routes.inboxAck, {
+          method: 'POST', headers: this.headers(true), credentials: 'same-origin', body: '{}',
+        });
+      } catch (_) { /* ignore */ }
+    }
+
+    async refreshOpenChat() {
+      if (!this.conversationId || this.busy) return;
+      const url = this.cfg.routes.messages.replace('__ID__', encodeURIComponent(this.conversationId)) + '?page=1';
+      try {
+        const res = await fetch(url, { headers: this.headers(true), credentials: 'same-origin' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return;
+        const items = data.items || [];
+        if (!items.length) return;
+        const lastAt = this.lastMessageAt;
+        const fresh = lastAt
+          ? items.filter((m) => m.at && new Date(m.at) > new Date(lastAt))
+          : [];
+        if (!lastAt) {
+          // First soft refresh after open: remember tip without redrawing history.
+          const tip = items[items.length - 1];
+          if (tip?.at) this.lastMessageAt = tip.at;
+          return;
+        }
+        if (!fresh.length) return;
+        this.log.querySelector('.ra-welcome')?.remove();
+        fresh.forEach((m) => {
+          const node = this.historyNode(m);
+          this.log.append(node);
+          if (m.at) this.lastMessageAt = m.at;
+        });
+        this.scroll();
+      } catch (_) { /* ignore */ }
+    }
+
+    hasText() {
+      return !!(this.input.value || '').trim();
+    }
+
+    syncAction() {
+      const voice = !this.hasText();
+      this.composer?.setAttribute('data-mode', voice ? 'voice' : 'send');
+      if (this.actionBtn) {
+        this.actionBtn.type = voice ? 'button' : 'submit';
+        this.actionBtn.setAttribute('aria-label', voice ? t('call') : t('send'));
+        if (voice) this.actionBtn.setAttribute('data-call-start', '1');
+        else this.actionBtn.removeAttribute('data-call-start');
+      }
     }
 
     grow() {
       this.input.style.height = 'auto';
-      this.input.style.height = Math.min(this.input.scrollHeight, 180) + 'px';
+      this.input.style.height = Math.min(this.input.scrollHeight, 140) + 'px';
     }
 
     scroll() {
@@ -71,6 +212,9 @@
     reset() {
       this.conversationId = null;
       this.setReplyTo(null);
+      this.input.value = '';
+      this.grow();
+      this.syncAction();
       this.welcome();
       this.markActive();
       this.input.focus();
@@ -104,6 +248,7 @@
       if (!text || this.busy) return;
       this.input.value = '';
       this.grow();
+      this.syncAction();
       const body = { message: text };
       if (this.replyTo) body.replyTo = { at: this.replyTo.at };
       this.lastSent = this.userBubble(text, null, this.replyTo);
@@ -147,6 +292,7 @@
       } catch (e) {
         turn.error(e.message);
       } finally {
+        turn.clearTyping();
         this.busy = false;
         this.root.classList.remove('is-busy');
         this.input.focus();
@@ -167,10 +313,21 @@
         this.lastSent.querySelector('.ra-meta').append(reply);
         this.lastSent = null;
       }
+      if (data.replyAt || data.messageAt) this.lastMessageAt = data.replyAt || data.messageAt;
       turn.done(data);
       const pending = data.confirmation || turn.pendingConfirm;
       if (data.status === 'waiting_for_confirmation' && pending) turn.confirm(pending);
       if (isNew) this.loadConversations();
+    }
+
+    eventBubble(text, kind) {
+      this.log.querySelector('.ra-welcome')?.remove();
+      const node = el('div', 'ra-event ra-event-' + (kind || 'task'));
+      node.append(el('span', 'ra-event-icon', kind === 'failed' ? '⚠' : '⏱'), el('div', 'ra-event-body', text || ''));
+      node.querySelector('.ra-event-body').dir = 'auto';
+      this.log.append(node);
+      this.scroll();
+      return node;
     }
 
     async loadConversations() {
@@ -209,11 +366,16 @@
       const res = await fetch(url, { headers: this.headers(true), credentials: 'same-origin' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return;
-      if (page === 1) { this.conversationId = id; this.log.replaceChildren(); this.markActive(); }
-      const nodes = (data.items || []).map((m) => this.historyNode(m));
+      if (page === 1) { this.conversationId = id; this.log.replaceChildren(); this.markActive(); this.lastMessageAt = null; }
+      const items = data.items || [];
+      const nodes = items.map((m) => this.historyNode(m));
       const first = this.log.firstChild;
       this.log.querySelector('.ra-older')?.remove();
       nodes.forEach((n) => this.log.insertBefore(n, page === 1 ? null : first));
+      if (page === 1 && items.length) {
+        const tip = items[items.length - 1];
+        if (tip?.at) this.lastMessageAt = tip.at;
+      }
       if (data.hasMore) {
         const more = el('button', 'ra-older', t('older'));
         more.type = 'button';
@@ -227,6 +389,12 @@
       if (m.role === 'agent' || m.role === 'assistant') return RA.Turn.fromHistory(this, m).node;
       if (m.role === 'customer' || m.role === 'user') {
         const node = this.userBubble(m.text || '', m.at, m.replyTo);
+        node.remove();
+        return node;
+      }
+      if (m.role === 'event' || m.kind === 'task.completed' || m.kind === 'task.failed' || m.kind === 'agent.message') {
+        const failed = m.kind === 'task.failed' || m.status === 'failed';
+        const node = this.eventBubble(m.text || m.message || '', failed ? 'failed' : 'task');
         node.remove();
         return node;
       }

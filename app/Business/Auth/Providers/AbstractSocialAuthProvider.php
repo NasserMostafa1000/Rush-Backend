@@ -4,6 +4,7 @@ namespace App\Business\Auth\Providers;
 
 use App\Business\Auth\Contracts\AuthProviderInterface;
 use App\Business\Auth\DTO\AuthRequest;
+use App\Business\Auth\FirebaseTokenVerifier;
 use App\Business\Exceptions\ApiException;
 use App\Business\Support\InviteCode;
 use App\Data\Models\OsProvider;
@@ -32,25 +33,27 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
             );
         }
 
-        $roleCode = $request->userType ?: 'personal';
-        if (! in_array($roleCode, ['personal', 'store', 'driver'], true)) {
-            throw ApiException::make('user_type_invalid', 'user_type must be personal, store, or driver.', 422);
-        }
-
+        $roleCode = $this->requestedRole($request);
         $identity = $this->verifyToken($request->token);
+        $phone = $this->requireVerifiedPhone($request);
         $column = $this->identityColumn();
 
         $existing = User::query()->where($column, $identity['provider_user_id'])->first();
         if ($existing) {
-            return $this->assertSameApp($existing, $roleCode);
+            return $this->openVerifiedAccount($existing, $roleCode, $phone);
         }
 
-        $linked = $this->linkExistingAccount($identity, $column, $roleCode, $request);
+        $byPhone = $this->findByPhone($phone);
+        if ($byPhone) {
+            return $this->linkProvider($byPhone, $identity, $column, $roleCode, $request, $phone);
+        }
+
+        $linked = $this->linkExistingAccount($identity, $column, $roleCode, $request, $phone);
         if ($linked) {
             return $linked;
         }
 
-        return $this->createUser($identity, $column, $roleCode, $request);
+        return $this->createUser($identity, $column, $roleCode, $request, $phone);
     }
 
     public function login(AuthRequest $request): User
@@ -69,15 +72,46 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
 
         $user = User::query()->where($column, $identity['provider_user_id'])->first();
         if ($user) {
-            return $this->assertSameApp($user, $role);
+            $this->assertNotAdmin($user);
+        } elseif (! empty($identity['email'])) {
+            $owner = User::query()->whereRaw('LOWER(email) = ?', [strtolower($identity['email'])])->first();
+            if ($owner) {
+                $this->assertNotAdmin($owner);
+            }
         }
 
-        $linked = $this->linkExistingAccount($identity, $column, $role, $request);
+        $phone = $this->requireVerifiedPhone($request);
+
+        if ($user) {
+            return $this->openVerifiedAccount($user, $role, $phone);
+        }
+
+        $byPhone = $this->findByPhone($phone);
+        if ($byPhone) {
+            return $this->linkProvider($byPhone, $identity, $column, $role, $request, $phone);
+        }
+
+        $linked = $this->linkExistingAccount($identity, $column, $role, $request, $phone);
         if ($linked) {
             return $linked;
         }
 
-        if ($this->normalizePhone($request->phone) === null) {
+        throw ApiException::make(
+            'account_not_found',
+            app()->getLocale() === 'ar'
+                ? 'لا يوجد حساب بهذا الرقم. أنشئ حساباً أولاً.'
+                : 'No account found for this phone. Register first.',
+            404,
+        );
+    }
+
+    /**
+     * Every social login and registration proves the phone with the SMS code.
+     */
+    private function requireVerifiedPhone(AuthRequest $request): string
+    {
+        $phone = $this->normalizePhone($request->phone);
+        if ($phone === null) {
             throw ApiException::make(
                 'phone_required',
                 app()->getLocale() === 'ar'
@@ -87,7 +121,62 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
             );
         }
 
-        return $this->createUser($identity, $column, $role, $request);
+        if (! config('rush.auth.phone_otp_required')) {
+            return $phone;
+        }
+
+        $otp = trim((string) $request->otpToken);
+        if ($otp === '') {
+            throw ApiException::make('otp_required', 'OTP is required.', 422);
+        }
+
+        $demo = config('rush.auth.phone_otp_demo');
+        if ($demo && hash_equals((string) $demo, $otp)) {
+            return $phone;
+        }
+
+        if (! hash_equals($phone, app(FirebaseTokenVerifier::class)->verifiedPhone($otp))) {
+            throw ApiException::make('otp_invalid', 'Phone verification failed. Request a new code.', 401);
+        }
+
+        return $phone;
+    }
+
+    private function openVerifiedAccount(User $user, string $role, string $phone): User
+    {
+        $this->assertSameApp($user, $role);
+        $this->assertPhoneMatches($user, $phone);
+        $this->rememberVerifiedPhone($user, $phone);
+
+        return $user->fresh();
+    }
+
+    /**
+     * @param  array{provider_user_id: string, email: ?string, name: ?string}  $identity
+     */
+    private function linkProvider(
+        User $user,
+        array $identity,
+        string $column,
+        string $role,
+        AuthRequest $request,
+        string $phone,
+    ): User {
+        $this->assertSameApp($user, $role);
+        $this->assertPhoneMatches($user, $phone);
+        if (filled($user->{$column}) && $user->{$column} !== $identity['provider_user_id']) {
+            throw ApiException::make('email_taken', 'This account is already linked to another Google user.', 409);
+        }
+
+        $user->forceFill([
+            $column => $identity['provider_user_id'],
+            'email' => $user->email ?: ($identity['email'] ?? null),
+            'name' => $user->name ?: ($identity['name'] ?? $request->name),
+            'os_provider_id' => $user->os_provider_id ?: OsProvider::idFromCode($this->providerKey()),
+        ])->save();
+        $this->rememberVerifiedPhone($user, $phone);
+
+        return $user->fresh();
     }
 
     /**
@@ -95,45 +184,55 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
      *
      * @param  array{provider_user_id: string, email: ?string, name: ?string}  $identity
      */
-    private function linkExistingAccount(array $identity, string $column, string $role, AuthRequest $request): ?User
-    {
-        $owner = null;
-        if (! empty($identity['email'])) {
-            $owner = User::query()->whereRaw('LOWER(email) = ?', [strtolower($identity['email'])])->first();
-        }
-
-        if (! $owner) {
-            $this->assertPhoneIsFree($request->phone);
-
+    private function linkExistingAccount(
+        array $identity,
+        string $column,
+        string $role,
+        AuthRequest $request,
+        string $phone,
+    ): ?User {
+        if (empty($identity['email'])) {
             return null;
         }
 
-        $this->assertSameApp($owner, $role);
-        if (filled($owner->{$column}) && $owner->{$column} !== $identity['provider_user_id']) {
-            throw ApiException::make('email_taken', 'This account is already linked to another Google user.', 409);
+        $owner = User::query()->whereRaw('LOWER(email) = ?', [strtolower($identity['email'])])->first();
+        if (! $owner) {
+            return null;
         }
 
-        $owner->forceFill([
-            $column => $identity['provider_user_id'],
-            'email' => $owner->email ?: ($identity['email'] ?? null),
-            'name' => $owner->name ?: ($identity['name'] ?? $request->name),
-        ])->save();
-
-        return $owner->fresh();
+        return $this->linkProvider($owner, $identity, $column, $role, $request, $phone);
     }
 
-    /** A typed phone number proves nothing, so it must never open an existing account. */
-    private function assertPhoneIsFree(?string $raw): void
+    private function findByPhone(string $phone): ?User
     {
-        $phone = $this->normalizePhone($raw);
-        if ($phone !== null && User::query()->whereIn('phone', [$phone, '+'.$phone])->exists()) {
+        return User::query()->whereIn('phone', [$phone, '+'.$phone])->first();
+    }
+
+    private function assertPhoneMatches(User $user, string $phone): void
+    {
+        $stored = preg_replace('/\D+/', '', (string) $user->phone) ?? '';
+        if ($stored !== '' && $stored !== $phone) {
             throw ApiException::make(
-                'phone_login_required',
+                'phone_mismatch',
                 app()->getLocale() === 'ar'
-                    ? 'يوجد حساب بهذا الرقم. سجّل الدخول برقم الموبايل.'
-                    : 'An account already exists for this number. Sign in with your mobile number.',
+                    ? 'رقم الموبايل لا يطابق الحساب.'
+                    : 'This mobile number does not match the account.',
                 409,
             );
+        }
+    }
+
+    private function rememberVerifiedPhone(User $user, string $phone): void
+    {
+        $updates = [];
+        if ($this->normalizePhone($user->phone) === null) {
+            $updates['phone'] = $phone;
+        }
+        if (config('rush.auth.phone_otp_required') && ! $user->phone_verified_at) {
+            $updates['phone_verified_at'] = now();
+        }
+        if ($updates !== []) {
+            $user->forceFill($updates)->save();
         }
     }
 
@@ -147,11 +246,16 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
         return $role;
     }
 
-    private function assertSameApp(User $user, string $role): User
+    private function assertNotAdmin(User $user): void
     {
         if ((int) $user->user_role_id === UserRole::ADMIN) {
             throw ApiException::make('forbidden', 'Admin accounts sign in from the dashboard only.', 403);
         }
+    }
+
+    private function assertSameApp(User $user, string $role): User
+    {
+        $this->assertNotAdmin($user);
 
         $isDriver = (int) $user->user_role_id === UserRole::DRIVER;
         if ($role === 'driver' && ! $isDriver) {
@@ -159,6 +263,9 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
         }
         if ($role !== 'driver' && $isDriver) {
             throw ApiException::make('account_not_found', 'This Google account belongs to the driver app.', 404);
+        }
+        if ($role !== 'driver' && (int) $user->user_role_id !== UserRole::idFromCode($role)) {
+            throw ApiException::make('account_type_mismatch', app()->getLocale() === 'ar' ? 'هذا الرقم مسجّل بنوع حساب مختلف. اختر نوع الحساب الصحيح.' : 'This number is registered as a different account type. Choose the correct account type.', 409);
         }
 
         return $user;
@@ -177,23 +284,12 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
     /**
      * @param  array{provider_user_id: string, email: ?string, name: ?string}  $identity
      */
-    private function createUser(array $identity, string $column, string $roleCode, AuthRequest $request): User
+    private function createUser(array $identity, string $column, string $roleCode, AuthRequest $request, string $phone): User
     {
         if (! empty($identity['email'])) {
-            $emailOwner = User::query()->where('email', $identity['email'])->first();
-            if ($emailOwner && blank($emailOwner->{$column})) {
-                $emailOwner->forceFill([
-                    $column => $identity['provider_user_id'],
-                    'os_provider_id' => $emailOwner->os_provider_id ?: OsProvider::idFromCode($this->providerKey()),
-                    'name' => $emailOwner->name ?: ($request->name ?: ($identity['name'] ?? null)),
-                    'license_image_path' => $emailOwner->license_image_path ?: $request->licenseImagePath,
-                ])->save();
-
-                return $emailOwner->fresh();
-            }
-
-            if ($emailOwner && $emailOwner->{$column} !== $identity['provider_user_id']) {
-                throw ApiException::make('email_taken', 'This email is already linked to another account.', 409);
+            $emailOwner = User::query()->whereRaw('LOWER(email) = ?', [strtolower($identity['email'])])->first();
+            if ($emailOwner) {
+                return $this->linkProvider($emailOwner, $identity, $column, $roleCode, $request, $phone);
             }
         }
 
@@ -202,7 +298,8 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
             'invite_code' => InviteCode::generate(),
             'name' => $request->name ?: ($identity['name'] ?? null),
             'email' => $identity['email'] ?: null,
-            'phone' => $this->normalizePhone($request->phone) ?? $request->phone,
+            'phone' => $phone,
+            'phone_verified_at' => config('rush.auth.phone_otp_required') ? now() : null,
             $column => $identity['provider_user_id'],
             'user_role_id' => UserRole::idFromCode($roleCode),
             'preferred_language' => $request->preferredLanguage ?: 'en',

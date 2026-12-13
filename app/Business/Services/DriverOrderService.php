@@ -141,8 +141,11 @@ class DriverOrderService
             ];
         }
 
-        $radius = $this->h3->radiusMeters();
-        $orders = $orders->filter(function (Order $order) use ($driverLat, $driverLng, $radius) {
+        $orders = $orders->filter(function (Order $order) use ($driverLat, $driverLng) {
+            $radius = max(
+                \App\Business\Support\TripRules::DEFAULT_OFFER_RADIUS_M,
+                (int) ($order->offer_search_radius_m ?: 0) ?: $this->h3->radiusMeters()
+            );
             foreach ($order->details as $detail) {
                 $meters = $this->h3->distanceMeters($driverLat, $driverLng, (float) $detail->pickup_latitude, (float) $detail->pickup_longitude);
                 if ($meters <= $radius) {

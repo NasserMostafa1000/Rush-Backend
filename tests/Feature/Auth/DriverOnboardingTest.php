@@ -167,6 +167,7 @@ class DriverOnboardingTest extends TestCase
         $reg = $this->postJson('/api/v1/auth/register', [
             'login_provider_name' => 'google',
             'token' => 'test:driver-google-1:driver@example.com:Captain G',
+            'phone' => '971509990001',
             'user_type' => 'driver',
         ])->assertCreated()
             ->assertJsonPath('user.user_type', 'driver')
@@ -175,6 +176,8 @@ class DriverOnboardingTest extends TestCase
         $this->postJson('/api/v1/auth/login', [
             'login_provider_name' => 'google',
             'token' => 'test:driver-google-1:driver@example.com:Captain G',
+            'phone' => '971509990001',
+            'user_type' => 'driver',
         ])->assertOk()
             ->assertJsonPath('user.user_type', 'driver')
             ->assertJsonPath('user.id', $reg->json('user.id'));

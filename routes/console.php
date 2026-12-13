@@ -8,6 +8,6 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote')->hourly();
 
-Schedule::command('rush:process-awaiting-driver-offers')->everyMinute();
+Schedule::command('rush:process-awaiting-driver-offers')->everyThirtySeconds();
 Schedule::command('rush:cache-outbox-drain')->everyMinute();
 Schedule::command('rush:purge-draft-id-docs --hours=2')->everyFifteenMinutes();

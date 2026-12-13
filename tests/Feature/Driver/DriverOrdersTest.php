@@ -123,10 +123,12 @@ class DriverOrdersTest extends TestCase
             ->assertJsonPath('code', 'order_unavailable');
 
         Sanctum::actingAs($driver);
+        $this->arriveAtStop($orderId, 'pickup');
         $this->postJson('/api/v1/driver/orders/'.$orderId.'/picked-up')
             ->assertOk()
             ->assertJsonPath('order.status', 'picked_up');
 
+        $this->arriveAtStop($orderId, 'dropoff');
         $this->post('/api/v1/driver/orders/'.$orderId.'/delivered', [
             'proof_image' => UploadedFile::fake()->create('proof.jpg', 50, 'image/jpeg'),
         ], ['Accept' => 'application/json'])

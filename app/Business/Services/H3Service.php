@@ -24,12 +24,13 @@ class H3Service
         return max(0, min(15, (int) config('h3.resolution', 8)));
     }
 
-    public function ringK(): int
+    public function ringK(?int $radiusMeters = null): int
     {
         // A disk of k rings reaches at least k × 0.866 cell spacings from its centre,
         // plus half a cell; enough rings to hold the whole search radius.
+        $radius = $radiusMeters ?? $this->radiusMeters();
         $spacing = $this->approxEdgeLengthMeters($this->resolution()) * 1.73205080757;
-        $needed = (int) ceil(($this->radiusMeters() / $spacing + 0.5) / 0.866);
+        $needed = (int) ceil(($radius / max(1.0, $spacing) + 0.5) / 0.866);
 
         return max(0, (int) config('h3.ring_k', 2), $needed);
     }
@@ -63,9 +64,9 @@ class H3Service
      *
      * @return list<string> hex index strings
      */
-    public function disk(float $lat, float $lng, ?int $k = null): array
+    public function disk(float $lat, float $lng, ?int $k = null, ?int $radiusMeters = null): array
     {
-        $k = $k ?? $this->ringK();
+        $k = $k ?? $this->ringK($radiusMeters);
         $origin = $this->index($lat, $lng);
         if ($origin === null) {
             return [];

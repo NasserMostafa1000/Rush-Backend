@@ -27,7 +27,9 @@ class DeliveryRulesTest extends TestCase
         $id = $this->createCashOrder($customer);
         Sanctum::actingAs($driver);
         $stops = $this->postJson("/api/v1/driver/orders/{$id}/accept")->json('order.stops');
+        $this->arriveAtStop($id, 'pickup', $stops[0]['detail_ids'][0]);
         $this->postJson("/api/v1/driver/orders/{$id}/picked-up", ['detail_id' => $stops[0]['detail_ids'][0]])->assertOk();
+        $this->arriveAtStop($id, 'dropoff', $stops[1]['detail_ids'][0]);
 
         return [$id, $stops[1]['detail_ids'][0], $customer, $driver];
     }

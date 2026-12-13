@@ -64,9 +64,11 @@ class AuthFactoryTest extends TestCase
         $this->post('/api/v1/auth/register', [
             'login_provider_name' => 'google',
             'token' => $token,
+            'phone' => '971501110001',
             'user_type' => 'store',
             'license_image' => $this->licenseFile(),
         ], ['Accept' => 'application/json'])->assertCreated()
+            ->assertJsonPath('user.phone', '971501110001')
             ->assertJsonStructure(['token', 'user'])
             ->assertJsonPath('user.email', 'owner@rush.test')
             ->assertJsonPath('user.preferred_language', 'en')
@@ -74,40 +76,51 @@ class AuthFactoryTest extends TestCase
             ->assertJsonPath('user.google_linked', true);
     }
 
-    public function test_google_login_creates_personal_account_when_missing(): void
+    public function test_google_login_does_not_create_a_missing_account(): void
     {
         $token = 'test:g-new-user:new@rush.test:New User';
 
-        $login = $this->postJson('/api/v1/auth/login', [
+        $this->postJson('/api/v1/auth/login', [
             'login_provider_name' => 'google',
             'token' => $token,
-        ]);
+            'phone' => '971501110002',
+        ])->assertNotFound()
+            ->assertJsonPath('code', 'account_not_found');
 
-        $login->assertOk()
-            ->assertJsonStructure(['token', 'user' => ['id']])
-            ->assertJsonPath('user.email', 'new@rush.test')
-            ->assertJsonPath('user.user_type', 'personal')
-            ->assertJsonPath('user.preferred_language', 'en')
-            ->assertJsonPath('user.google_linked', true);
-
-        $this->assertDatabaseHas('users', [
-            'email' => 'new@rush.test',
-            'user_role_id' => 1,
-            'os_provider_id' => 1,
-        ]);
+        $this->assertDatabaseMissing('users', ['email' => 'new@rush.test']);
     }
 
-    public function test_apple_login_creates_personal_and_returns_token(): void
+    public function test_google_login_opens_an_existing_verified_phone(): void
+    {
+        $token = 'test:g-existing:existing@rush.test:Existing';
+        $this->postJson('/api/v1/auth/register', [
+            'login_provider_name' => 'google',
+            'token' => $token,
+            'phone' => '971501110003',
+            'user_type' => 'personal',
+        ])->assertCreated();
+
+        $this->postJson('/api/v1/auth/login', [
+            'login_provider_name' => 'google',
+            'token' => $token,
+            'phone' => '971501110003',
+        ])->assertOk()
+            ->assertJsonStructure(['token', 'user' => ['id']])
+            ->assertJsonPath('user.email', 'existing@rush.test')
+            ->assertJsonPath('user.user_type', 'personal')
+            ->assertJsonPath('user.google_linked', true);
+    }
+
+    public function test_apple_login_does_not_create_a_missing_account(): void
     {
         $token = 'test:a-9001:apple@rush.test:Apple User';
 
         $this->postJson('/api/v1/auth/login', [
             'login_provider_name' => 'apple',
             'token' => $token,
-        ])->assertOk()
-            ->assertJsonStructure(['token', 'user'])
-            ->assertJsonPath('user.user_type', 'personal')
-            ->assertJsonPath('user.apple_linked', true);
+            'phone' => '971501110004',
+        ])->assertNotFound()
+            ->assertJsonPath('code', 'account_not_found');
     }
 
     public function test_apple_register_requires_token(): void
@@ -126,12 +139,14 @@ class AuthFactoryTest extends TestCase
         $first = $this->postJson('/api/v1/auth/register', [
             'login_provider_name' => 'google',
             'token' => $token,
+            'phone' => '971501110005',
             'user_type' => 'personal',
         ])->assertCreated();
 
         $second = $this->postJson('/api/v1/auth/register', [
             'login_provider_name' => 'google',
             'token' => $token,
+            'phone' => '971501110005',
             'user_type' => 'store',
         ])->assertCreated();
 

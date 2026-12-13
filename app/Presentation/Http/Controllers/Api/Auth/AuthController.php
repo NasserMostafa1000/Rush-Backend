@@ -18,6 +18,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'login_provider_name' => ['required', 'string', 'in:google,apple,phone'],
             'token' => ['nullable', 'string'],
+            'otp_token' => ['nullable', 'string'],
             'phone' => ['nullable', 'string', 'max:32'],
             'user_type' => ['nullable', 'string', 'in:personal,store,driver'],
             'preferred_language' => ['nullable', 'string', 'in:en,ar'],
@@ -60,6 +61,7 @@ class AuthController extends Controller
             isset($data['latitude']) ? (float) $data['latitude'] : null,
             isset($data['longitude']) ? (float) $data['longitude'] : null,
             $data['license_number'] ?? null,
+            $data['otp_token'] ?? null,
         );
 
         return response()->json($payload, 201);
@@ -70,6 +72,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'login_provider_name' => ['required', 'string', 'in:google,apple,phone'],
             'token' => ['nullable', 'string'],
+            'otp_token' => ['nullable', 'string'],
             'phone' => ['nullable', 'string', 'max:32'],
             'user_type' => ['nullable', 'string', 'in:personal,store,driver'],
             'invite_code' => ['nullable', 'string', 'max:16'],
@@ -86,6 +89,7 @@ class AuthController extends Controller
                 isset($data['longitude']) ? (float) $data['longitude'] : null,
                 $data['user_type'] ?? null,
                 $data['invite_code'] ?? null,
+                $data['otp_token'] ?? null,
             )
         );
     }

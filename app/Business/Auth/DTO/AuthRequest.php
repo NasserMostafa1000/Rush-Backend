@@ -13,6 +13,7 @@ final class AuthRequest
         public readonly ?string $name = null,
         public readonly ?string $inviteCode = null,
         public readonly ?string $licenseImagePath = null,
+        public readonly ?string $otpToken = null,
     ) {
     }
 
@@ -29,6 +30,7 @@ final class AuthRequest
             name: isset($data['name']) ? (string) $data['name'] : null,
             inviteCode: isset($data['invite_code']) ? strtoupper(trim((string) $data['invite_code'])) : null,
             licenseImagePath: isset($data['license_image_path']) ? (string) $data['license_image_path'] : null,
+            otpToken: isset($data['otp_token']) ? (string) $data['otp_token'] : null,
         );
     }
 }

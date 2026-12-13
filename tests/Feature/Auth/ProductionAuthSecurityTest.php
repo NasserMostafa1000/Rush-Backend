@@ -137,9 +137,25 @@ class ProductionAuthSecurityTest extends TestCase
             'token' => 'real-google-token',
             'phone' => self::PHONE,
             'user_type' => 'personal',
-        ])->assertStatus(409);
+        ])->assertStatus(422)
+            ->assertJsonPath('code', 'otp_required');
 
         $this->assertNull($victim->fresh()->google_id);
+    }
+
+    public function test_google_login_opens_the_phone_account_only_after_otp(): void
+    {
+        $victim = User::factory()->create(['phone' => '971501234567', 'email' => 'victim@example.com']);
+
+        $this->postJson('/api/v1/auth/login', [
+            'login_provider_name' => 'google',
+            'token' => 'real-google-token',
+            'otp_token' => $this->token(),
+            'phone' => self::PHONE,
+            'user_type' => 'personal',
+        ])->assertOk();
+
+        $this->assertSame('google-1', $victim->fresh()->google_id);
     }
 
     public function test_google_tokens_from_other_apps_are_rejected(): void

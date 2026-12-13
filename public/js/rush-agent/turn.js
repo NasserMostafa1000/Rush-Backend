@@ -1,4 +1,4 @@
-/* Rush AI agent — one agent answer: thinking, steps, the reply typed live, and confirmations. */
+/* Rush AI agent — one agent answer: steps, live reply, confirmations (thinking stays hidden). */
 (function (RA) {
   'use strict';
   const { el, t } = RA;
@@ -8,13 +8,14 @@
       this.chat = chat;
       this.text = '';
       this.started = Date.now();
+      this.hideThinking = chat.cfg.hideThinking !== false;
       this.node = el('div', 'ra-msg ra-agent');
       const avatar = el('div', 'ra-avatar');
-      avatar.innerHTML = '<span>R</span>';
+      avatar.innerHTML = '<span>✦</span>';
       this.body = el('div', 'ra-body');
       this.think = el('details', 'ra-think');
       this.think.hidden = true;
-      this.think.open = true;
+      this.think.open = false;
       this.thinkLabel = el('summary', 'ra-think-label', t('thinking'));
       this.thinkText = el('div', 'ra-think-text');
       this.thinkText.dir = 'auto';
@@ -31,6 +32,7 @@
     }
 
     thinking(delta) {
+      if (this.hideThinking) return;
       this.think.hidden = false;
       this.thinkText.textContent += delta;
       this.chat.scroll();
@@ -38,7 +40,7 @@
 
     tool(data) {
       this.finishStep();
-      if (this.thinkText.textContent && !this.thinkText.textContent.endsWith('\n')) this.thinkText.textContent += '\n';
+      this.clearTyping();
       this.text = '';
       this.reply.innerHTML = '';
       const kind = data.kind || 'action';
@@ -47,7 +49,6 @@
         el('span', 'ra-step-secs'));
       this.steps.append(li);
       this.active = li;
-      this.typing.hidden = true;
       this.chat.scroll();
     }
 
@@ -60,6 +61,12 @@
       this.active.classList.remove('is-active');
       this.active.classList.add('is-done');
       this.active = null;
+    }
+
+    clearTyping() {
+      this.typing.hidden = true;
+      this.typing.remove();
+      this.reply.querySelectorAll('.ra-caret').forEach((n) => n.remove());
     }
 
     delta(text) {
@@ -77,6 +84,11 @@
     }
 
     collapseThinking() {
+      if (this.hideThinking) {
+        this.think.hidden = true;
+        this.thinkText.textContent = '';
+        return;
+      }
       if (this.think.hidden || this.collapsed) return;
       this.collapsed = true;
       this.think.open = false;
@@ -84,6 +96,7 @@
     }
 
     confirm(data) {
+      this.clearTyping();
       const card = el('div', 'ra-confirm');
       card.append(el('div', 'ra-confirm-title', '⚠️ ' + t('confirmTitle')), el('div', 'ra-confirm-tool', RA.toolName(data.tool)));
       const list = el('dl', 'ra-confirm-args');
@@ -110,13 +123,14 @@
 
     done(data) {
       this.finishStep();
-      this.typing.hidden = true;
-      this.collapseThinking();
       if (this.frame) cancelAnimationFrame(this.frame);
       this.frame = null;
+      this.clearTyping();
+      this.collapseThinking();
       const finalText = data.reply != null ? data.reply : this.text;
       this.text = finalText || '';
       this.reply.innerHTML = RA.renderMarkdown(this.text);
+      this.reply.querySelectorAll('.ra-caret').forEach((n) => n.remove());
       this.setMeta(data.replyAt);
       if (data.status === 'failed') this.node.classList.add('is-failed');
       this.chat.scroll();
@@ -124,7 +138,7 @@
 
     error(detail) {
       this.finishStep();
-      this.typing.hidden = true;
+      this.clearTyping();
       const box = el('div', 'ra-error', '⚠️ ' + (detail || t('error')));
       const retry = el('button', 'ra-btn ra-btn-ghost ra-btn-sm', t('retry'));
       retry.type = 'button';
@@ -152,7 +166,7 @@
     /** A saved agent message from history. */
     static fromHistory(chat, item) {
       const turn = new Turn(chat);
-      turn.typing.hidden = true;
+      turn.clearTyping();
       turn.text = item.text || '';
       turn.reply.innerHTML = RA.renderMarkdown(turn.text);
       turn.setMeta(item.at);

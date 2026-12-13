@@ -84,6 +84,11 @@ trait UpdatesUserProfile
             $user->forceFill($updates)->save();
         }
 
+        // A driver's new photo replaces the sign-up photo everywhere (app + dashboard).
+        if (isset($updates['profile_image_path']) && $user->driverProfile) {
+            $user->driverProfile->forceFill(['personal_photo_path' => $updates['profile_image_path']])->save();
+        }
+
         return ['user' => $this->present($user->fresh())];
     }
 

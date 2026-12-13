@@ -44,6 +44,23 @@ class DriverWalletService
         });
     }
 
+    /** Credit a one-off amount (e.g. return fee after driver cancel at dropoff). */
+    public function creditMisc(User $driver, float $amount, string $category, ?string $orderId, string $note): void
+    {
+        if ($amount <= 0) {
+            return;
+        }
+
+        DB::transaction(function () use ($driver, $amount, $category, $orderId, $note) {
+            $wallet = DriverWallet::query()->where('user_id', $driver->id)->lockForUpdate()->first();
+            if (! $wallet) {
+                $wallet = $this->ensureWallet($driver);
+                $wallet = DriverWallet::query()->where('user_id', $driver->id)->lockForUpdate()->firstOrFail();
+            }
+            $this->creditLocked($wallet, $amount, $category, $orderId, $note);
+        });
+    }
+
     /**
      * @return array{wallet: array, transactions: list<array>}
      */

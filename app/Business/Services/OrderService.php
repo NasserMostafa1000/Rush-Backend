@@ -5,9 +5,11 @@ namespace App\Business\Services;
 use App\Business\Cache\SmartCache;
 use App\Business\Exceptions\ApiException;
 use App\Business\Presenters\OrderApiPresenter;
+use App\Business\Services\Concerns\ChangesDropoff;
 use App\Business\Services\Concerns\ClosesOrders;
 use App\Business\Services\Concerns\CreatesOrderDetails;
 use App\Business\Services\Concerns\ReadsOrders;
+use App\Business\Support\TripRules;
 use App\Data\Models\AppSetting;
 use App\Data\Models\Order;
 use App\Data\Models\OrderStatus;
@@ -19,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 
 class OrderService
 {
+    use ChangesDropoff;
     use ClosesOrders;
     use CreatesOrderDetails;
     use ReadsOrders;
@@ -32,6 +35,7 @@ class OrderService
         private readonly NotificationService $notifications,
         private readonly OrderApiPresenter $orderPresenter,
         private readonly SmartCache $cache,
+        private readonly H3Service $h3,
     ) {}
 
     /**
@@ -98,6 +102,8 @@ class OrderService
                 ? OrderStatus::AWAITING_DRIVER
                 : ($total <= 0 ? OrderStatus::AWAITING_DRIVER : OrderStatus::PENDING_PAYMENT);
 
+            $pricing = $this->initialPricingSnapshot($serviceId, $payload, $subtotal, $distance);
+
             $order = Order::query()->create([
                 'id' => $orderId,
                 'user_id' => $user->id,
@@ -115,11 +121,17 @@ class OrderService
                 'pickup_timing' => $pickupTiming,
                 'scheduled_pickup_at' => $payload['scheduled_pickup_at'] ?? null,
                 'distance_km' => $distance,
+                'per_km_rate' => $pricing['per_km_rate'],
+                'distance_fee' => $pricing['distance_fee'],
+                'vehicle_fee' => $pricing['vehicle_fee'],
+                'app_commission' => $pricing['app_commission'],
+                'pricing_breakdown' => $pricing['pricing_breakdown'],
                 'estimated_pickup_minutes' => $payload['estimated_pickup_minutes'] ?? null,
                 'estimated_delivery_minutes' => $payload['estimated_delivery_minutes'] ?? null,
                 'ordered_at' => now('UTC'),
                 'offer_expires_at' => null,
                 'offer_notify_count' => 0,
+                'offer_search_radius_m' => TripRules::DEFAULT_OFFER_RADIUS_M,
             ]);
 
             if ($initialStatus === OrderStatus::AWAITING_DRIVER) {
@@ -202,7 +214,65 @@ class OrderService
         $order->forceFill([
             'offer_expires_at' => $start->copy()->addMinutes(AppSetting::intValue('order.offer_timeout_minutes', 15)),
             'offer_notify_count' => $start->lte(now('UTC')) ? 1 : 0,
+            'offer_search_radius_m' => TripRules::DEFAULT_OFFER_RADIUS_M,
+            'offer_radius_expanded_at' => null,
         ])->save();
+    }
+
+    /**
+     * Snapshot fee lines from client payload and/or catalog rates.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{
+     *   per_km_rate: float|null,
+     *   distance_fee: float|null,
+     *   vehicle_fee: float|null,
+     *   app_commission: float,
+     *   pricing_breakdown: array<string, mixed>
+     * }
+     */
+    private function initialPricingSnapshot(int $serviceId, array $payload, float $subtotal, ?float $distance): array
+    {
+        $service = Service::query()->find($serviceId);
+        $speed = 'standard';
+        $first = is_array($payload['details'][0] ?? null) ? $payload['details'][0] : [];
+        if (isset($first['delivery_speed'])) {
+            $speed = strtolower((string) $first['delivery_speed']);
+        }
+        $perKm = 0.0;
+        if ($service) {
+            $perKm = $speed === 'rush'
+                ? (float) ($service->rushing_time_price ?? $service->standard_price ?? 0)
+                : (float) ($service->standard_price ?? 0);
+        }
+        if (isset($payload['per_km_rate'])) {
+            $perKm = (float) $payload['per_km_rate'];
+        }
+
+        $distanceFee = isset($payload['distance_fee'])
+            ? (float) $payload['distance_fee']
+            : ($distance !== null ? TripRules::distanceFee($distance, $perKm) : null);
+        $vehicleFee = isset($payload['vehicle_fee']) ? (float) $payload['vehicle_fee'] : null;
+        $commission = isset($payload['app_commission'])
+            ? (float) $payload['app_commission']
+            : TripRules::appCommission();
+
+        $breakdown = [
+            'per_km_rate' => $perKm > 0 ? round($perKm, 2) : null,
+            'distance_km' => $distance,
+            'distance_fee' => $distanceFee,
+            'vehicle_fee' => $vehicleFee,
+            'app_commission' => round($commission, 2),
+            'subtotal' => round($subtotal, 2),
+        ];
+
+        return [
+            'per_km_rate' => $perKm > 0 ? round($perKm, 2) : null,
+            'distance_fee' => $distanceFee,
+            'vehicle_fee' => $vehicleFee,
+            'app_commission' => round($commission, 2),
+            'pricing_breakdown' => $breakdown,
+        ];
     }
 
     /**

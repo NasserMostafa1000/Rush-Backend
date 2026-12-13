@@ -112,7 +112,13 @@ class DriverEarningsAdminTest extends TestCase
 
         Sanctum::actingAs($driver);
         $this->postJson("/api/v1/driver/orders/{$orderId}/accept")->assertOk();
+        $this->postJson("/api/v1/driver/orders/{$orderId}/arrive", [
+            'stop_type' => 'pickup', 'latitude' => 25.1001, 'longitude' => 55.2001,
+        ])->assertOk();
         $this->postJson("/api/v1/driver/orders/{$orderId}/picked-up")->assertOk();
+        $this->postJson("/api/v1/driver/orders/{$orderId}/arrive", [
+            'stop_type' => 'dropoff', 'latitude' => 25.1101, 'longitude' => 55.2101,
+        ])->assertOk();
         $this->postJson("/api/v1/driver/orders/{$orderId}/delivered")->assertOk()
             ->assertJsonPath('order.driver_earning_amount', '17.50')
             ->assertJsonPath('order.status', 'delivered');

@@ -53,6 +53,11 @@ class PlatformSettings extends Page implements HasForms
             'earnings_per_delivery' => $earnings['earnings_per_delivery'],
             'offer_timeout_minutes' => AppSetting::intValue('order.offer_timeout_minutes', 15),
             'offer_renotify_minutes' => AppSetting::intValue('order.offer_renotify_minutes', 5),
+            'offer_expand_step_meters' => AppSetting::intValue('order.offer_expand_step_meters', 5000),
+            'offer_expand_interval_seconds' => AppSetting::intValue('order.offer_expand_interval_seconds', 30),
+            'arrival_geofence_meters' => AppSetting::intValue('order.arrival_geofence_meters', 500),
+            'dropoff_wait_minutes' => AppSetting::intValue('order.dropoff_wait_minutes', 15),
+            'app_commission_aed' => AppSetting::getValue('order.app_commission_aed') ?? '5',
         ]);
     }
 
@@ -146,8 +151,58 @@ class PlatformSettings extends Page implements HasForms
                             ->minValue(1)
                             ->validationAttribute(__('admin.fields.offer_renotify_minutes'))
                             ->rushHelp(
-                                'How often to re-notify nearby approved online drivers while waiting.',
-                                'كل كم دقيقة يُعاد إشعار السائقين القريبين المعتمدين والأونلاين أثناء الانتظار.'
+                                'How often to re-notify nearby approved online drivers while waiting (legacy; radius expand also renotifies).',
+                                'كل كم دقيقة يُعاد إشعار السائقين القريبين (قديم؛ توسيع نصف القطر يعيد الإشعار أيضاً).'
+                            ),
+                        Forms\Components\TextInput::make('offer_expand_step_meters')
+                            ->label(__('admin.fields.offer_expand_step_meters'))
+                            ->numeric()
+                            ->required()
+                            ->minValue(1000)
+                            ->validationAttribute(__('admin.fields.offer_expand_step_meters'))
+                            ->rushHelp(
+                                'Meters added to the offer search radius each expand tick (default 5000).',
+                                'أمتار تُضاف لنصف قطر البحث عن السائقين في كل توسيع (افتراضي 5000).'
+                            ),
+                        Forms\Components\TextInput::make('offer_expand_interval_seconds')
+                            ->label(__('admin.fields.offer_expand_interval_seconds'))
+                            ->numeric()
+                            ->required()
+                            ->minValue(10)
+                            ->validationAttribute(__('admin.fields.offer_expand_interval_seconds'))
+                            ->rushHelp(
+                                'Seconds between offer radius expansions (default 30).',
+                                'ثوانٍ بين كل توسيع لنصف قطر العرض (افتراضي 30).'
+                            ),
+                        Forms\Components\TextInput::make('arrival_geofence_meters')
+                            ->label(__('admin.fields.arrival_geofence_meters'))
+                            ->numeric()
+                            ->required()
+                            ->minValue(50)
+                            ->validationAttribute(__('admin.fields.arrival_geofence_meters'))
+                            ->rushHelp(
+                                'Max meters from stop for “I’ve arrived” (default 500).',
+                                'أقصى أمتار من المحطة لـ «وصلت» (افتراضي 500).'
+                            ),
+                        Forms\Components\TextInput::make('dropoff_wait_minutes')
+                            ->label(__('admin.fields.dropoff_wait_minutes'))
+                            ->numeric()
+                            ->required()
+                            ->minValue(1)
+                            ->validationAttribute(__('admin.fields.dropoff_wait_minutes'))
+                            ->rushHelp(
+                                'Minutes the driver must wait at dropoff before cancelling with a return fee.',
+                                'دقائق انتظار السائق عند التسليم قبل الإلغاء برسوم إرجاع.'
+                            ),
+                        Forms\Components\TextInput::make('app_commission_aed')
+                            ->label(__('admin.fields.app_commission_aed'))
+                            ->numeric()
+                            ->required()
+                            ->minValue(0)
+                            ->validationAttribute(__('admin.fields.app_commission_aed'))
+                            ->rushHelp(
+                                'Flat app commission included in fee breakdowns (default AED 5).',
+                                'عمولة التطبيق الثابتة في بنود الرسوم (افتراضي 5 درهم).'
                             ),
                     ])
                     ->columns(2),
@@ -173,6 +228,11 @@ class PlatformSettings extends Page implements HasForms
         AppSetting::setValue('app.download_url', (string) ($state['app_download_url'] ?? ''));
         AppSetting::setValue('order.offer_timeout_minutes', (string) (int) $state['offer_timeout_minutes']);
         AppSetting::setValue('order.offer_renotify_minutes', (string) (int) $state['offer_renotify_minutes']);
+        AppSetting::setValue('order.offer_expand_step_meters', (string) (int) $state['offer_expand_step_meters']);
+        AppSetting::setValue('order.offer_expand_interval_seconds', (string) (int) $state['offer_expand_interval_seconds']);
+        AppSetting::setValue('order.arrival_geofence_meters', (string) (int) $state['arrival_geofence_meters']);
+        AppSetting::setValue('order.dropoff_wait_minutes', (string) (int) $state['dropoff_wait_minutes']);
+        AppSetting::setValue('order.app_commission_aed', (string) round((float) $state['app_commission_aed'], 2));
 
         Notification::make()
             ->title(__('admin.settings_saved'))

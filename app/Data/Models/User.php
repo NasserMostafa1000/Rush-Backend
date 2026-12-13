@@ -20,6 +20,13 @@ class User extends Authenticatable implements FilamentUser
 
     protected static function booted(): void
     {
+        // Admin accounts can never be deleted (panel, bulk actions or code).
+        static::deleting(function (User $user) {
+            if ((int) $user->user_role_id === UserRole::ADMIN) {
+                return false;
+            }
+        });
+
         // LoyaltyPointsService saves quietly, so this only sees manual edits (admin panel).
         static::updated(function (User $user) {
             if (! $user->wasChanged('loyalty_points')) {

@@ -23,12 +23,16 @@ use App\Presentation\Http\Controllers\Api\Order\ReceiptController;
 use App\Presentation\Http\Controllers\Api\Payment\StripeWebhookController;
 use App\Presentation\Http\Controllers\Api\Support\SupportTicketController;
 use App\Presentation\Http\Controllers\Dindex\McpController;
+use App\Presentation\Http\Controllers\Dindex\WebhookController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
 
 // D-INDEX agent → Rush dashboard tools (protected by DINDEX_MCP_TOKEN).
 Route::match(['get', 'post'], 'dindex/mcp', McpController::class)->middleware('throttle:240,1');
+
+// D-INDEX Automation → scheduled-task / agent message webhooks (HMAC signing secret).
+Route::post('dindex/webhook', WebhookController::class)->middleware('throttle:120,1');
 
 Route::prefix('v1')->group(function () {
     Route::post('/webhooks/stripe', StripeWebhookController::class);
@@ -88,6 +92,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/orders/{order}/receipt.html', [ReceiptController::class, 'html']);
         Route::get('/orders/{order}/payment-status', [OrderController::class, 'paymentStatus']);
         Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel']);
+        Route::patch('/orders/{order}/dropoff', [OrderController::class, 'changeDropoff']);
         Route::post('/orders/{order}/rate', [OrderController::class, 'rate']);
 
         Route::get('/addresses', [SavedAddressController::class, 'index']);
@@ -117,6 +122,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/orders/{order}', [DriverOrderController::class, 'show']);
             Route::post('/orders/{order}/accept', [DriverOrderController::class, 'accept']);
             Route::post('/orders/{order}/reject', [DriverOrderController::class, 'reject']);
+            Route::post('/orders/{order}/arrive', [DriverOrderController::class, 'arrive']);
+            Route::post('/orders/{order}/cancel', [DriverOrderController::class, 'cancel']);
             Route::post('/orders/{order}/picked-up', [DriverOrderController::class, 'pickedUp']);
             Route::post('/orders/{order}/delivered', [DriverOrderController::class, 'delivered']);
             Route::get('/earnings', [DriverOrderController::class, 'earnings']);

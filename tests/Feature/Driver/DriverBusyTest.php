@@ -55,6 +55,7 @@ class DriverBusyTest extends TestCase
         $this->patchJson('/api/v1/driver/online', ['is_online' => true])->assertStatus(409)->assertJsonPath('code', 'driver_busy');
 
         // Still busy after pickup, and location keeps updating for the customer.
+        $this->arriveAtStop($this->first, 'pickup');
         $this->postJson("/api/v1/driver/orders/{$this->first}/picked-up")->assertOk();
         $this->assertSame(0, $this->offerCount());
         $this->patchJson('/api/v1/auth/location', ['latitude' => 25.11, 'longitude' => 55.21])->assertOk();
@@ -63,7 +64,9 @@ class DriverBusyTest extends TestCase
     public function test_driver_returns_online_after_delivery(): void
     {
         $this->postJson("/api/v1/driver/orders/{$this->first}/accept")->assertOk();
+        $this->arriveAtStop($this->first, 'pickup');
         $this->postJson("/api/v1/driver/orders/{$this->first}/picked-up")->assertOk();
+        $this->arriveAtStop($this->first, 'dropoff');
         $this->postJson("/api/v1/driver/orders/{$this->first}/delivered")->assertOk();
 
         $this->getJson('/api/v1/driver/profile')->assertJsonPath('driver.is_online', true)->assertJsonPath('driver.has_active_order', false);

@@ -75,6 +75,10 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE,
                 fn (): string => Blade::render('@include(\'filament.hooks.locale-switcher\')'),
             )
+            ->renderHook(
+                PanelsRenderHook::BODY_END,
+                fn (): string => Blade::render('@include(\'filament.hooks.ask-ai-drawer\')'),
+            )
             ->userMenuItems([
                 'change-password' => MenuItem::make()
                     ->label(fn (): string => __('admin.nav.change_password'))

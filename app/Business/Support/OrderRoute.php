@@ -83,6 +83,8 @@ class OrderRoute
                 ->map(fn (OrderDetail $d) => $isPickup ? ($d->store_name ?: $d->sender_name) : $d->receiver_name)
                 ->filter()->unique()->implode(', ');
             $doneAt = $details->max($doneField);
+            $arrivedField = $isPickup ? 'pickup_arrived_at' : 'dropoff_arrived_at';
+            $arrivedAt = $details->max($arrivedField);
 
             return [
                 'type' => $type,
@@ -97,6 +99,8 @@ class OrderRoute
                 'longitude' => (string) ($isPickup ? $first->pickup_longitude : $first->dropoff_longitude),
                 'done' => $allDone || $details->every(fn (OrderDetail $d) => $d->{$doneField} !== null),
                 'done_at' => $doneAt?->utc()->toIso8601String(),
+                'arrived' => $details->every(fn (OrderDetail $d) => $d->{$arrivedField} !== null),
+                'arrived_at' => $arrivedAt?->utc()->toIso8601String(),
             ];
         })->all();
     }

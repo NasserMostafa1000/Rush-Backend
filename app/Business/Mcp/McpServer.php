@@ -47,11 +47,11 @@ class McpServer
                 'protocolVersion' => is_string($params['protocolVersion'] ?? null) ? $params['protocolVersion'] : self::PROTOCOL,
                 'capabilities' => ['tools' => ['listChanged' => false]],
                 'serverInfo' => ['name' => 'Rush Dashboard', 'version' => '1.0.0'],
-                'instructions' => 'Tools to run the Rush delivery dashboard (UAE). Amounts are AED, times are Dubai time. Every change needs the admin to confirm.',
+                'instructions' => 'Tools to run the Rush delivery dashboard (UAE). Amounts are AED, times are Dubai time. Every change needs the admin to confirm. Scheduled tasks arrive signed with dindex/signature (no dashboard session).',
             ]),
             'ping' => $this->result($id, new \stdClass),
             'tools/list' => $this->result($id, ['tools' => $this->listTools()]),
-            'tools/call' => $this->result($id, $this->call($params)),
+            'tools/call' => $this->result($id, $this->call($params, $message)),
             default => ['jsonrpc' => '2.0', 'id' => $id, 'error' => ['code' => -32601, 'message' => "Method not found: {$method}"]],
         };
     }
@@ -76,11 +76,15 @@ class McpServer
         ], $this->tools()));
     }
 
-    private function call(array $params): array
+    private function call(array $params, array $message = []): array
     {
         $name = (string) ($params['name'] ?? '');
         $args = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
-        $meta = is_array($params['_meta'] ?? null) ? $params['_meta'] : [];
+        // D-INDEX may put _meta on params (usual) or on the JSON-RPC message root.
+        $meta = array_merge(
+            is_array($message['_meta'] ?? null) ? $message['_meta'] : [],
+            is_array($params['_meta'] ?? null) ? $params['_meta'] : [],
+        );
         $tool = $this->tools()[$name] ?? null;
         if ($tool === null) {
             return $this->error("Unknown tool {$name}.");
@@ -88,6 +92,15 @@ class McpServer
 
         $admin = $this->admin($meta, $name);
         if ($admin === null) {
+            Log::warning('dindex.mcp.unauthorized', [
+                'tool' => $name,
+                'meta_keys' => array_keys($meta),
+                'has_signature' => isset($meta['dindex/signature']),
+                'has_token' => isset($meta['dindex/customer-token']),
+                'initiator' => $meta['dindex/initiator'] ?? null,
+                'customer' => $meta['dindex/customer'] ?? null,
+            ]);
+
             return $this->error('Only a Rush admin signed in to the dashboard can use this. Open the AI agent page in the Rush dashboard and try again.');
         }
         foreach ($tool['required'] as $field) {
@@ -124,11 +137,15 @@ class McpServer
 
     private function admin(array $meta, string $tool): ?User
     {
-        if (isset($meta['dindex/signature'])) {
+        // Prefer the Automation signed call (scheduled_task / payment) — no dashboard session.
+        if (filled($meta['dindex/signature'] ?? null)) {
             return AdminAgentToken::adminFromSignedCall($meta, $tool);
         }
 
-        return AdminAgentToken::verify($meta['dindex/customer-token'] ?? null, $meta['dindex/customer'] ?? null);
+        return AdminAgentToken::verify(
+            is_string($meta['dindex/customer-token'] ?? null) ? $meta['dindex/customer-token'] : null,
+            is_string($meta['dindex/customer'] ?? null) ? $meta['dindex/customer'] : null,
+        );
     }
 
     /** @return array<string, array> */

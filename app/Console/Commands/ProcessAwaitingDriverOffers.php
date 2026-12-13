@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Business\Services\NotificationService;
 use App\Business\Services\PaymentService;
+use App\Business\Support\TripRules;
 use App\Data\Models\AppSetting;
 use App\Data\Models\Order;
 use App\Data\Models\OrderStatus;
@@ -14,12 +15,14 @@ class ProcessAwaitingDriverOffers extends Command
 {
     protected $signature = 'rush:process-awaiting-driver-offers';
 
-    protected $description = 'Re-notify nearby active drivers or expire stale awaiting_driver offers';
+    protected $description = 'Expand offer radius, re-notify nearby drivers, or expire stale awaiting_driver offers';
 
     public function handle(NotificationService $notifications, PaymentService $payments): int
     {
         $timeoutMinutes = AppSetting::intValue('order.offer_timeout_minutes', 15);
         $renotifyMinutes = AppSetting::intValue('order.offer_renotify_minutes', 5);
+        $expandStep = TripRules::offerExpandStepMeters();
+        $expandInterval = TripRules::offerExpandIntervalSeconds();
         $now = now('UTC');
 
         $orders = Order::query()
@@ -29,6 +32,7 @@ class ProcessAwaitingDriverOffers extends Command
             ->get();
 
         $renotified = 0;
+        $expanded = 0;
         $expired = 0;
 
         foreach ($orders as $order) {
@@ -40,6 +44,7 @@ class ProcessAwaitingDriverOffers extends Command
             if ($order->offer_expires_at === null) {
                 $order->forceFill([
                     'offer_expires_at' => $startsAt->copy()->addMinutes($timeoutMinutes),
+                    'offer_search_radius_m' => (int) ($order->offer_search_radius_m ?: TripRules::DEFAULT_OFFER_RADIUS_M),
                 ])->save();
             }
 
@@ -56,6 +61,7 @@ class ProcessAwaitingDriverOffers extends Command
                     $order->forceFill([
                         'cancelled_at' => $now,
                         'cancellation_reason' => 'No driver available (offer timeout)',
+                        'cancelled_by' => 'system',
                         'refund_status' => $refund['refund_status'] ?? $order->refund_status,
                     ])->save();
 
@@ -69,10 +75,33 @@ class ProcessAwaitingDriverOffers extends Command
                 continue;
             }
 
+            $radius = max(
+                TripRules::DEFAULT_OFFER_RADIUS_M,
+                (int) ($order->offer_search_radius_m ?: TripRules::DEFAULT_OFFER_RADIUS_M)
+            );
+            $lastExpand = $order->offer_radius_expanded_at ?? $startsAt;
+            $shouldExpand = $lastExpand->copy()->addSeconds($expandInterval)->lte($now);
+
+            if ($shouldExpand) {
+                $radius += $expandStep;
+                $order->forceFill([
+                    'offer_search_radius_m' => $radius,
+                    'offer_radius_expanded_at' => $now,
+                ])->save();
+                $notifications->notifyApprovedDriversNewOrder($order, $radius);
+                $order->forceFill([
+                    'offer_notify_count' => (int) $order->offer_notify_count + 1,
+                ])->save();
+                $expanded++;
+                $renotified++;
+
+                continue;
+            }
+
             $minutesSinceOrder = $startsAt->diffInMinutes($now);
             $expectedNotifies = 1 + intdiv(max(0, $minutesSinceOrder), max(1, $renotifyMinutes));
             if ((int) $order->offer_notify_count < $expectedNotifies) {
-                $notifications->notifyApprovedDriversNewOrder($order);
+                $notifications->notifyApprovedDriversNewOrder($order, $radius);
                 $order->forceFill([
                     'offer_notify_count' => (int) $order->offer_notify_count + 1,
                 ])->save();
@@ -80,7 +109,7 @@ class ProcessAwaitingDriverOffers extends Command
             }
         }
 
-        $this->info("Renotified={$renotified} expired={$expired}");
+        $this->info("expanded={$expanded} renotified={$renotified} expired={$expired}");
 
         return self::SUCCESS;
     }

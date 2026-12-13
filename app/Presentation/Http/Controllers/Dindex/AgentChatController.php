@@ -9,6 +9,7 @@ use App\Data\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -103,6 +104,23 @@ class AgentChatController extends Controller
             $customerId,
             (int) $request->query('page', 1),
         ));
+    }
+
+    /** Unread Ask AI hint set by the D-INDEX webhook (badge + live chat refresh). */
+    public function inbox(Request $request): JsonResponse
+    {
+        $admin = $this->admin($request);
+        $payload = Cache::get('dindex:agent:inbox:'.$admin->id);
+
+        return response()->json(is_array($payload) ? $payload : ['unread' => 0]);
+    }
+
+    public function ackInbox(Request $request): JsonResponse
+    {
+        $admin = $this->admin($request);
+        Cache::forget('dindex:agent:inbox:'.$admin->id);
+
+        return response()->json(['ok' => true, 'unread' => 0]);
     }
 
     /** @return array{customerId: string, customerToken: string, customerName: string} */

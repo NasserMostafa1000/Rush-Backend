@@ -2,6 +2,7 @@
 
 namespace App\Business\Services\Concerns;
 
+use App\Business\Support\TripRules;
 use App\Data\Models\AppNotification;
 use App\Data\Models\DriverProfile;
 use App\Data\Models\DriverVehicle;
@@ -84,18 +85,25 @@ trait BroadcastsNotifications
      * Filters (all required):
      * - role = driver
      * - push_notifications_enabled
-     * - within the search radius (5 km) of a pickup, found through H3 cells
+     * - within the order's search radius of a pickup, found through H3 cells
      * - verification_status = approved
      * - is_online = true  ← inactive/offline drivers NEVER get offers
      * - not carrying another order, and did not decline this one
      * - current vehicle matches order transportation
      */
-    public function notifyApprovedDriversNewOrder(Order $order): int
+    public function notifyApprovedDriversNewOrder(Order $order, ?int $radiusMeters = null): int
     {
         $order->loadMissing(['details.transportation', 'service']);
         if ($order->details->isEmpty()) {
             return 0;
         }
+
+        $radius = max(
+            TripRules::DEFAULT_OFFER_RADIUS_M,
+            $radiusMeters
+                ?? (int) ($order->offer_search_radius_m ?: 0)
+                ?: $this->h3->radiusMeters()
+        );
 
         $transportationIds = $order->details
             ->pluck('transportation_id')
@@ -120,7 +128,7 @@ trait BroadcastsNotifications
                 $anchorLat = $lat;
                 $anchorLng = $lng;
             }
-            foreach ($this->h3->disk($lat, $lng) as $cell) {
+            foreach ($this->h3->disk($lat, $lng, null, $radius) as $cell) {
                 $cells[$cell] = true;
             }
         }
@@ -149,7 +157,6 @@ trait BroadcastsNotifications
             })
             ->get();
 
-        $radius = $this->h3->radiusMeters();
         $drivers = $drivers->filter(fn (User $d) => $order->details->contains(
             fn ($detail) => $this->h3->distanceMeters(
                 (float) $detail->pickup_latitude,

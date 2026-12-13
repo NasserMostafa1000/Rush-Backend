@@ -5,7 +5,7 @@ namespace App\Filament\Pages;
 use Filament\Pages\Page;
 use Filament\Support\Enums\MaxWidth;
 
-/** The D-INDEX AI agent: chat and voice that can run the whole dashboard through our MCP tools. */
+/** Kept for deep links; the live UI is the Ask AI side drawer on every admin page. */
 class AiAgent extends Page
 {
     protected static ?string $navigationIcon = 'heroicon-o-sparkles';
@@ -15,6 +15,11 @@ class AiAgent extends Page
     protected static ?string $slug = 'ai-agent';
 
     protected static string $view = 'filament.pages.ai-agent';
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
 
     public static function getNavigationLabel(): string
     {

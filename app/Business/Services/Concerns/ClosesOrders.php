@@ -53,6 +53,7 @@ trait ClosesOrders
             $order->forceFill([
                 'cancelled_at' => now('UTC'),
                 'cancellation_reason' => $reason,
+                'cancelled_by' => 'customer',
                 'refund_status' => $refund['refund_status'],
             ])->save();
 
