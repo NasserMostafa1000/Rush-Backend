@@ -235,6 +235,7 @@ class PaymentService
             'amount' => (string) $p->amount,
             'currency' => $p->currency,
             'client_secret' => $p->stripe_client_secret,
+            'publishable_key' => $p->method === 'card' ? config('services.stripe.key') : null,
             'transaction_id' => $p->transaction_id,
             'refund_id' => $p->stripe_refund_id,
             'refunded_amount' => $p->refunded_amount !== null ? (string) $p->refunded_amount : null,
