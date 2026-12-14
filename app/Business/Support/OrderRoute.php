@@ -99,6 +99,7 @@ class OrderRoute
                 'apartment_number' => $isPickup ? $first->pickup_apartment_number : $first->dropoff_apartment_number,
                 'delivery_preference' => $isPickup ? null : $first->deliveryPreference?->code,
                 'collect_payment' => ! $isPickup && $details->contains(fn (OrderDetail $d) => (bool) $d->collect_payment),
+                'collect_amount' => $isPickup ? null : number_format((float) $details->sum(fn (OrderDetail $d) => (float) ($d->collect_amount ?? 0)), 2, '.', ''),
                 'latitude' => (string) ($isPickup ? $first->pickup_latitude : $first->dropoff_latitude),
                 'longitude' => (string) ($isPickup ? $first->pickup_longitude : $first->dropoff_longitude),
                 'done' => $allDone || $details->every(fn (OrderDetail $d) => $d->{$doneField} !== null),

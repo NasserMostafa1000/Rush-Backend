@@ -86,6 +86,7 @@ class OrderController extends Controller
             'details.*.receiver_phone' => ['required', 'string', 'max:32'],
             'details.*.inside_the_package' => ['nullable', 'string', 'max:500'],
             'details.*.collect_payment' => ['nullable', 'boolean'],
+            'details.*.collect_amount' => ['nullable', 'numeric', 'min:0', 'max:100000'],
         ]);
 
         $payload = $this->orders->create(

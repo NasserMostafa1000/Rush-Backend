@@ -63,6 +63,7 @@ class UserApiPresenter
             'apple_linked' => filled($user->apple_id),
             'invite_code' => $user->invite_code,
             'loyalty_points' => (int) $user->loyalty_points,
+            'wallet_balance' => number_format((float) (\App\Data\Models\DriverWallet::query()->where('user_id', $user->id)->value('balance') ?? 0), 2, '.', ''),
             'loyalty' => array_merge($this->loyalty->info(), [
                 'balance' => (int) $user->loyalty_points,
                 'balance_aed_value' => (string) $this->loyalty->aedForPoints((int) $user->loyalty_points),

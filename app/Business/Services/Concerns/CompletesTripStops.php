@@ -352,6 +352,11 @@ trait CompletesTripStops
         $fresh = $this->freshTrip($order->id);
         $this->wallets->ensureWallet($driver);
         $this->wallets->creditDelivery($driver, $fresh);
+        $goods = (float) $fresh->details->sum(fn ($d) => (float) ($d->collect_amount ?? 0));
+        $sender = User::query()->find($fresh->user_id);
+        if ($goods > 0 && $sender) {
+            $this->wallets->settleGoods($driver, $sender, round($goods, 2), $fresh->id);
+        }
         $this->cod->markCollectedOnDelivery($fresh);
     }
 

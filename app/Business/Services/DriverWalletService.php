@@ -55,6 +55,31 @@ class DriverWalletService
         });
     }
 
+    /**
+     * Goods value the driver collected from receivers on the sender's behalf:
+     * debited in full from the driver, credited in full to the sender.
+     */
+    public function settleGoods(User $driver, User $sender, float $amount, string $orderId): void
+    {
+        if ($amount <= 0) {
+            return;
+        }
+        $this->ensureWallet($driver);
+        $this->ensureWallet($sender);
+
+        DB::transaction(function () use ($driver, $sender, $amount, $orderId) {
+            // Lock both rows in a stable order to avoid deadlocks.
+            $wallets = DriverWallet::query()
+                ->whereIn('user_id', [$driver->id, $sender->id])
+                ->orderBy('user_id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('user_id');
+            $this->debitLocked($wallets[$driver->id], $amount, 'goods_collected', $orderId, 'Goods value collected from receiver');
+            $this->creditLocked($wallets[$sender->id], $amount, 'goods_payment', $orderId, 'Goods value collected by the driver');
+        });
+    }
+
     private function debitLocked(DriverWallet $wallet, float $amount, string $category, ?string $orderId, string $note): void
     {
         $newBalance = round((float) $wallet->balance - $amount, 2);
