@@ -62,8 +62,8 @@ Route::prefix('v1')->group(function () {
                         'enabled' => $key !== '',
                         'key' => $key,
                         'host' => $request->getHost(),
-                        'port' => (int) config('broadcasting.connections.reverb.options.port', 8080),
-                        'scheme' => (string) config('broadcasting.connections.reverb.options.scheme', 'http') === 'https' ? 'wss' : 'ws',
+                        'port' => (int) (config('services.reverb_client.port') ?: config('broadcasting.connections.reverb.options.port', 8080)),
+                        'scheme' => (string) (config('services.reverb_client.scheme') ?: config('broadcasting.connections.reverb.options.scheme', 'http')) === 'https' ? 'wss' : 'ws',
                     ],
                 ]);
             });

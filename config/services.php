@@ -64,4 +64,11 @@ return [
         'key' => env('GOOGLE_ROUTES_SERVER_KEY', ''),
     ],
 
+    // Where the apps reach Reverb from outside. Behind nginx (/app/ on 443)
+    // this differs from REVERB_PORT/REVERB_SCHEME, which the server uses.
+    'reverb_client' => [
+        'port' => env('REVERB_CLIENT_PORT'),
+        'scheme' => env('REVERB_CLIENT_SCHEME'),
+    ],
+
 ];
