@@ -11,6 +11,7 @@ use App\Data\Models\Order;
 use App\Data\Models\OrderDetail;
 use App\Data\Models\OrderStatus;
 use App\Data\Models\OrderStatusEvent;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Frozen Flutter/mobile JSON shape for orders.
@@ -249,6 +250,18 @@ class OrderApiPresenter
      * @return array{average: float|null, count: int}
      */
     private function ratingOf(int $driverId): array
+    {
+        // Polled on every tracking refresh; the aggregate only changes when an
+        // order rating changes, and Order::booted() forgets this key then.
+        return Cache::remember(
+            Order::driverRatingCacheKey($driverId),
+            now()->addMinutes(10),
+            fn () => $this->computeRatingOf($driverId),
+        );
+    }
+
+    /** @return array{average: float|null, count: int} */
+    private function computeRatingOf(int $driverId): array
     {
         $row = Order::query()->where('driver_id', $driverId)->whereNotNull('rating')
             ->selectRaw('AVG(rating) as average, COUNT(*) as total')->first();

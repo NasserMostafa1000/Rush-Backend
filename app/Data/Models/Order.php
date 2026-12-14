@@ -12,6 +12,28 @@ class Order extends Model
     /** Drivers see a scheduled order this long before its pickup time. */
     public const SCHEDULED_LEAD_MINUTES = 30;
 
+    public static function driverRatingCacheKey(int $driverId): string
+    {
+        return 'rush:driver-rating:'.$driverId;
+    }
+
+    protected static function booted(): void
+    {
+        // Keep the cached driver rating exact: drop it whenever a rating (or the
+        // order's driver) changes, or a rated order is deleted.
+        $forget = static function (Order $order): void {
+            foreach (array_filter([$order->driver_id, $order->getOriginal('driver_id')]) as $id) {
+                \Illuminate\Support\Facades\Cache::forget(self::driverRatingCacheKey((int) $id));
+            }
+        };
+        static::saved(function (Order $order) use ($forget): void {
+            if ($order->wasChanged(['rating', 'driver_id']) || ($order->wasRecentlyCreated && $order->rating !== null)) {
+                $forget($order);
+            }
+        });
+        static::deleted($forget);
+    }
+
     public $incrementing = false;
 
     protected $keyType = 'string';

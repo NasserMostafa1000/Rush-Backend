@@ -40,20 +40,26 @@ class LocationService
         ])->save();
 
         if ($user->isDriver()) {
-            DriverProfile::query()->updateOrCreate(
-                ['user_id' => $user->id],
-                [
-                    'last_latitude' => $latitude,
-                    'last_longitude' => $longitude,
-                ],
-            );
+            // One UPDATE on the hot path; INSERT only the first time (was SELECT + UPDATE).
+            $touched = DriverProfile::query()->where('user_id', $user->id)->update([
+                'last_latitude' => $latitude,
+                'last_longitude' => $longitude,
+            ]);
+            if ($touched === 0) {
+                DriverProfile::query()->updateOrCreate(
+                    ['user_id' => $user->id],
+                    ['last_latitude' => $latitude, 'last_longitude' => $longitude],
+                );
+            }
 
             // Broadcast only for active trips, throttled to protect the server
             // when thousands of captains report GPS concurrently.
             $this->broadcastThrottledLocation($user, $latitude, $longitude);
         }
 
-        return $this->present($user->fresh());
+        // The model already holds the saved values (decimal:7 casts give the same
+        // strings a re-read would), so skip the extra SELECT per GPS ping.
+        return $this->present($user);
     }
 
     /**
