@@ -2,6 +2,7 @@
 
 namespace App\Business\Services\Concerns;
 
+use App\Business\Support\DriverQueue;
 use App\Business\Support\TripRules;
 use App\Data\Models\AppNotification;
 use App\Data\Models\DriverProfile;
@@ -149,7 +150,7 @@ trait BroadcastsNotifications
                 $q->where('verification_status', DriverProfile::STATUS_APPROVED)
                     ->where('is_online', true);
             })
-            ->whereDoesntHave('activeDriverOrders')
+            ->tap(fn ($q) => DriverQueue::eligibleDrivers($q, $order))
             ->whereNotIn('id', OrderDriverDecline::query()->where('order_id', $order->id)->select('user_id'))
             ->whereHas('driverVehicles', function ($q) use ($transportationIds) {
                 $q->where('is_current', true)

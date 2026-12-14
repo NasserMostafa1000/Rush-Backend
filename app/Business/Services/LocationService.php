@@ -86,14 +86,16 @@ class LocationService
             return;
         }
 
-        $activeOrders = Order::query()
+        // Only the current order is tracked live; queued customers wait.
+        $current = Order::query()
             ->where('driver_id', $user->id)
             ->whereIn('status_id', [OrderStatus::DRIVER_ASSIGNED, OrderStatus::PICKED_UP])
-            ->limit(5)
-            ->get(['id', 'user_id', 'driver_id', 'status_id']);
+            ->orderByRaw('coalesce(queue_position, 0)')
+            ->orderBy('ordered_at')
+            ->first(['id', 'user_id', 'driver_id', 'status_id']);
 
-        foreach ($activeOrders as $order) {
-            event(new DriverLocationUpdated($order, $user, $latitude, $longitude));
+        if ($current) {
+            event(new DriverLocationUpdated($current, $user, $latitude, $longitude));
         }
     }
 }

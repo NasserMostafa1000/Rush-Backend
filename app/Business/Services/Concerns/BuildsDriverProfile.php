@@ -22,12 +22,16 @@ trait BuildsDriverProfile
             $this->cache->manager()->ttlFor('profile'),
         );
 
-        // Never cached: a driver on an order is offline until it ends.
+        // Never cached: on a Rush order or with a full Standard queue the
+        // driver is offline for new offers until orders end.
         $busy = $user->activeDriverOrders()->exists();
+        $takes = ! $busy || \App\Business\Support\DriverQueue::acceptsOffers($user);
 
         return array_merge($profile, [
             'has_active_order' => $busy,
-            'is_online' => $profile['is_online'] && ! $busy,
+            'accepts_offers' => $takes,
+            'queue_max' => \App\Business\Support\DriverQueue::max(),
+            'is_online' => $profile['is_online'] && $takes,
         ]);
     }
 

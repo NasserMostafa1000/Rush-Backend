@@ -2,6 +2,7 @@
 
 namespace App\Business\Services\Concerns;
 
+use App\Business\Support\DriverQueue;
 use App\Business\Support\OrderRoute;
 use App\Business\Support\PhoneNumber;
 use App\Data\Models\Order;
@@ -17,12 +18,39 @@ trait NotifiesTripProgress
     public function notifyDriverAccepted(Order $order): void
     {
         $name = trim((string) $order->driver?->name);
+        $queue = DriverQueue::infoFor($order);
+        if ($queue !== null) {
+            $this->notifyCustomer($order, 'driver_assigned', [
+                'title_en' => 'Driver assigned — you are in the queue',
+                'title_ar' => 'تم تعيين سائق — طلبك في الطابور',
+                'body_en' => "Your order is #{$queue['position']} in the driver's queue. He heads to your pickup in about {$queue['starts_in_minutes']} min.",
+                'body_ar' => "طلبك رقم {$queue['position']} في طابور السائق، وهيتحرك لمكان الاستلام بعد حوالي {$queue['starts_in_minutes']} دقيقة.",
+            ], ['driver_id' => $order->driver?->public_id, 'driver_name' => $name, 'queue_position' => (string) $queue['position']]);
+
+            return;
+        }
         $this->notifyCustomer($order, 'driver_assigned', [
             'title_en' => 'Driver on the way to pickup',
             'title_ar' => 'السائق في الطريق إلى مكان الاستلام',
             'body_en' => ($name !== '' ? $name : 'A driver')." accepted order {$order->id}.",
             'body_ar' => 'قبل السائق '.($name !== '' ? $name.' ' : '')."الطلب {$order->id}.",
         ], ['driver_id' => $order->driver?->public_id, 'driver_name' => $name]);
+    }
+
+    /** The driver finished the order ahead: tell the next customer he is coming. */
+    public function notifyQueueAdvanced(int $driverId): void
+    {
+        $next = DriverQueue::current($driverId);
+        if (! $next || (int) $next->status_id !== OrderStatus::DRIVER_ASSIGNED) {
+            return;
+        }
+        $next->loadMissing('driver');
+        $this->notifyCustomer($next, 'driver_on_the_way', [
+            'title_en' => 'Driver on the way to pickup',
+            'title_ar' => 'السائق في الطريق إلى مكان الاستلام',
+            'body_en' => "Your turn! The driver is now heading to the pickup of order {$next->id}.",
+            'body_ar' => "جه دورك! السائق متجه دلوقتي لمكان استلام الطلب {$next->id}.",
+        ], ['driver_id' => $next->driver?->public_id]);
     }
 
     public function notifyNoDriverFound(Order $order): void

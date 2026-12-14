@@ -4,6 +4,7 @@ namespace App\Business\Services\Concerns;
 
 use App\Business\Exceptions\ApiException;
 use App\Business\Presenters\OrderApiPresenter;
+use App\Business\Support\DriverQueue;
 use App\Business\Support\OrderRoute;
 use App\Business\Support\PhoneNumber;
 use App\Business\Support\TripRules;
@@ -20,6 +21,14 @@ use Illuminate\Support\Facades\DB;
  */
 trait CompletesTripStops
 {
+    /** Queued orders wait: the driver works them in the order he took them. */
+    private function assertCurrentInQueue(Order $order): void
+    {
+        if (! DriverQueue::isCurrent($order)) {
+            throw ApiException::make('order_queued', __('api.order_queued'), 409);
+        }
+    }
+
     /**
      * Geofenced "I've arrived" at pickup or dropoff.
      *
@@ -40,6 +49,7 @@ trait CompletesTripStops
 
         DB::transaction(function () use ($driver, $orderId, $stopType, $latitude, $longitude, $detailId) {
             $order = $this->lockAssigned($driver, $orderId)->load('details');
+            $this->assertCurrentInQueue($order);
             $expectedStatus = $stopType === 'pickup'
                 ? OrderStatus::DRIVER_ASSIGNED
                 : OrderStatus::PICKED_UP;
@@ -232,6 +242,7 @@ trait CompletesTripStops
 
         $done = DB::transaction(function () use ($driver, $orderId, $detailId) {
             $order = $this->lockAssigned($driver, $orderId)->load('details');
+            $this->assertCurrentInQueue($order);
             $stops = $this->stopsToComplete(OrderRoute::pickups($order), $detailId);
             if ($stops === [] && $detailId !== null) {
                 return [];

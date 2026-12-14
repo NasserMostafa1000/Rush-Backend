@@ -50,7 +50,7 @@ final class DriverTableSchema
                     ->toggleable(),
                 Tables\Columns\IconColumn::make('driverProfile.is_online')
                     ->label(__('admin.fields.online'))
-                    ->state(fn (User $record): bool => (bool) $record->driverProfile?->is_online && ! $record->activeDriverOrders()->exists())
+                    ->state(fn (User $record): bool => (bool) $record->driverProfile?->is_online && \App\Business\Support\DriverQueue::acceptsOffers($record))
                     ->boolean(),
                 Tables\Columns\TextColumn::make('current_vehicle')
                     ->label(__('admin.fields.vehicle_type'))
@@ -93,8 +93,15 @@ final class DriverTableSchema
                 Tables\Filters\TernaryFilter::make('is_online')
                     ->label(__('admin.fields.online'))
                     ->queries(
-                        true: fn (Builder $query) => $query->whereDoesntHave('activeDriverOrders')->whereHas('driverProfile', fn (Builder $q) => $q->where('is_online', true)),
-                        false: fn (Builder $query) => $query->where(fn (Builder $q) => $q->whereHas('activeDriverOrders')->orWhereHas('driverProfile', fn (Builder $p) => $p->where('is_online', false))),
+                        // Online = takes offers: not on a Rush order and queue not full.
+                        true: fn (Builder $query) => $query
+                            ->whereHas('driverProfile', fn (Builder $q) => $q->where('is_online', true))
+                            ->whereDoesntHave('activeDriverOrders', fn (Builder $o) => $o->whereHas('details', fn (Builder $d) => $d->where('delivery_speed_id', \App\Data\Models\DeliverySpeed::RUSH)))
+                            ->has('activeDriverOrders', '<', \App\Business\Support\DriverQueue::max()),
+                        false: fn (Builder $query) => $query->where(fn (Builder $q) => $q
+                            ->whereHas('driverProfile', fn (Builder $p) => $p->where('is_online', false))
+                            ->orWhereHas('activeDriverOrders', fn (Builder $o) => $o->whereHas('details', fn (Builder $d) => $d->where('delivery_speed_id', \App\Data\Models\DeliverySpeed::RUSH)))
+                            ->orHas('activeDriverOrders', '>=', \App\Business\Support\DriverQueue::max())),
                     ),
                 Tables\Filters\SelectFilter::make('vehicle_type')
                     ->label(__('admin.fields.vehicle_type'))

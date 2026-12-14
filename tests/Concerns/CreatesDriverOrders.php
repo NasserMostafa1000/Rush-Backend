@@ -67,12 +67,12 @@ trait CreatesDriverOrders
         return $driver->fresh();
     }
 
-    private function createCashOrder(User $customer, string $transportation = 'motorcycle', ?string $service = null, array $extraDetails = []): string
+    private function createCashOrder(User $customer, string $transportation = 'motorcycle', ?string $service = null, array $extraDetails = [], string $speed = 'standard'): string
     {
         Sanctum::actingAs($customer);
         $details = [[
             'transportation' => $transportation,
-            'delivery_speed' => 'standard',
+            'delivery_speed' => $speed,
             'pickup_latitude' => 25.1,
             'pickup_longitude' => 55.2,
             'dropoff_latitude' => 25.3,

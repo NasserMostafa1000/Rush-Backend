@@ -30,6 +30,18 @@ class Order extends Model
             if ($order->wasChanged(['rating', 'driver_id']) || ($order->wasRecentlyCreated && $order->rating !== null)) {
                 $forget($order);
             }
+
+            // An order in hand ended: the next one in the driver's queue starts.
+            $driverId = (int) ($order->driver_id ?: $order->getOriginal('driver_id'));
+            $was = (int) $order->getOriginal('status_id');
+            $ended = $order->wasChanged('status_id')
+                && in_array($was, [OrderStatus::DRIVER_ASSIGNED, OrderStatus::PICKED_UP], true)
+                && in_array((int) $order->status_id, [OrderStatus::DELIVERED, OrderStatus::CANCELLED, OrderStatus::AWAITING_DRIVER], true);
+            if ($driverId && $ended) {
+                \Illuminate\Support\Facades\DB::afterCommit(static fn () => rescue(
+                    fn () => app(\App\Business\Services\NotificationService::class)->notifyQueueAdvanced($driverId),
+                ));
+            }
         });
         static::deleted($forget);
     }
@@ -42,6 +54,7 @@ class Order extends Model
         'id',
         'user_id',
         'driver_id',
+        'queue_position',
         'service_id',
         'status_id',
         'total',
@@ -131,6 +144,7 @@ class Order extends Model
             'status_id' => 'integer',
             'user_id' => 'integer',
             'driver_id' => 'integer',
+            'queue_position' => 'integer',
             'promo_code_id' => 'integer',
         ];
     }

@@ -4,6 +4,7 @@ namespace App\Business\Presenters;
 
 use App\Business\Services\CloudflareR2Service;
 use App\Business\Services\PaymentService;
+use App\Business\Support\DriverQueue;
 use App\Business\Support\OrderRoute;
 use App\Business\Support\TripRules;
 use App\Data\Models\DriverVehicle;
@@ -100,6 +101,10 @@ class OrderApiPresenter
             'refund_status' => $order->refund_status,
             'driver_id' => $order->driver?->public_id,
             'driver' => $this->presentDriverSummary($order),
+            'is_rush' => DriverQueue::isRush($order),
+            'queue_position' => $order->queue_position,
+            // Non-null while the order waits behind others in the driver's queue.
+            'queue' => DriverQueue::infoFor($order),
             'receipt' => [
                 'order_id' => $order->id,
                 'transaction_id' => $order->relationLoaded('payments')

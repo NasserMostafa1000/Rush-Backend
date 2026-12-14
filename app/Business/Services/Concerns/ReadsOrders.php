@@ -23,7 +23,7 @@ trait ReadsOrders
                 ->where('user_id', $user->id)
                 ->exists();
             if ($owned) {
-                return ['order' => $cached];
+                return ['order' => $this->withLiveQueue($cached)];
             }
         }
 
@@ -32,6 +32,18 @@ trait ReadsOrders
         $this->cache->putOrder($presented);
 
         return ['order' => $presented];
+    }
+
+    /** Queue place changes as the driver's other orders end: never serve it from cache. */
+    private function withLiveQueue(array $presented): array
+    {
+        if (($presented['status'] ?? null) !== 'driver_assigned') {
+            return $presented;
+        }
+        $order = Order::query()->with('details')->find($presented['id'] ?? null);
+        $presented['queue'] = $order ? \App\Business\Support\DriverQueue::infoFor($order) : null;
+
+        return $presented;
     }
 
     /**
@@ -48,6 +60,8 @@ trait ReadsOrders
         $cacheKey = $this->cache->userOrdersListKey((int) $user->id, $scope, $search, $page, $perPage);
         $cached = $this->cache->get($cacheKey);
         if (is_array($cached) && isset($cached['orders'], $cached['meta'])) {
+            $cached['orders'] = array_map(fn ($o) => is_array($o) ? $this->withLiveQueue($o) : $o, $cached['orders']);
+
             return $cached;
         }
 
@@ -123,8 +137,10 @@ trait ReadsOrders
         $driverPayload = $presented['driver'] ?? null;
 
         $location = null;
-        // Only while the driver carries this order, never afterwards.
-        if ($order->driver && in_array((int) $order->status_id, [OrderStatus::DRIVER_ASSIGNED, OrderStatus::PICKED_UP], true)) {
+        $queue = $presented['queue'] ?? null;
+        // Only while the driver carries this order, never afterwards, and not
+        // while it still waits in his queue.
+        if ($queue === null && $order->driver && in_array((int) $order->status_id, [OrderStatus::DRIVER_ASSIGNED, OrderStatus::PICKED_UP], true)) {
             $profile = $order->driver->driverProfile;
             $lat = $order->driver->latitude ?? $profile?->last_latitude;
             $lng = $order->driver->longitude ?? $profile?->last_longitude;
@@ -145,6 +161,7 @@ trait ReadsOrders
                 'can_call_driver' => $driverPayload !== null && filled($driverPayload['phone'] ?? null),
                 'driver' => $driverPayload,
                 'driver_location' => $location,
+                'queue' => $queue,
                 'stops' => $presented['stops'],
                 'next_stop' => $presented['next_stop'],
                 'estimated_pickup_minutes' => $order->estimated_pickup_minutes,

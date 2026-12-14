@@ -8,6 +8,7 @@ use App\Business\Exceptions\ApiException;
 use App\Business\Services\Concerns\BuildsDriverEarnings;
 use App\Business\Services\Concerns\CompletesTripStops;
 use App\Business\Services\Concerns\HandlesDriverTrip;
+use App\Business\Support\DriverQueue;
 use App\Data\Models\DriverProfile;
 use App\Data\Models\DriverVehicle;
 use App\Data\Models\Order;
@@ -53,7 +54,7 @@ class DriverOrderService
             );
         }
 
-        if ($online && $driver->activeDriverOrders()->exists()) {
+        if ($online && ! DriverQueue::acceptsOffers($driver)) {
             throw ApiException::make('driver_busy', __('api.driver_busy'), 409);
         }
 
@@ -98,9 +99,11 @@ class DriverOrderService
     public function available(User $driver): array
     {
         $profile = $this->assertOnlineApproved($driver);
-        if ($driver->activeDriverOrders()->exists()) {
+        // Hidden while on a Rush order or with a full Standard queue.
+        if (! DriverQueue::acceptsOffers($driver)) {
             return ['orders' => [], 'is_online' => false];
         }
+        $free = DriverQueue::isFree($driver);
 
         $transportationId = $this->currentTransportationId($driver);
 
@@ -126,6 +129,11 @@ class DriverOrderService
             ->all();
         if ($declinedIds !== []) {
             $query->whereNotIn('id', $declinedIds);
+        }
+
+        // A driver already holding Standard orders only sees Standard offers.
+        if (! $free) {
+            $query->whereDoesntHave('details', fn ($q) => $q->where('delivery_speed_id', \App\Data\Models\DeliverySpeed::RUSH));
         }
 
         $orders = $query->get();
@@ -175,13 +183,18 @@ class DriverOrderService
                 'details.deliveryPreference', 'details.deliverySpeed', 'payments',
             ])
             ->where('driver_id', $driver->id)
-            ->orderByDesc('ordered_at')
             ->limit(100);
 
         $scope = $scope ? strtolower($scope) : null;
         if ($scope === 'active') {
-            $query->whereIn('status_id', [OrderStatus::DRIVER_ASSIGNED, OrderStatus::PICKED_UP]);
-        } elseif ($scope === 'completed') {
+            // Queue order: the current trip first, then the waiting ones.
+            $query->whereIn('status_id', [OrderStatus::DRIVER_ASSIGNED, OrderStatus::PICKED_UP])
+                ->orderByRaw('coalesce(queue_position, 0)')
+                ->orderBy('ordered_at');
+        } else {
+            $query->orderByDesc('ordered_at');
+        }
+        if ($scope === 'completed') {
             $query->where('status_id', OrderStatus::DELIVERED);
         } elseif ($scope === 'cancelled') {
             $query->where('status_id', OrderStatus::CANCELLED);

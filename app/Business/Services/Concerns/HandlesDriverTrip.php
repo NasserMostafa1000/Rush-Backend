@@ -3,6 +3,7 @@
 namespace App\Business\Services\Concerns;
 
 use App\Business\Exceptions\ApiException;
+use App\Business\Support\DriverQueue;
 use App\Data\Models\DriverProfile;
 use App\Data\Models\Order;
 use App\Data\Models\OrderDriverDecline;
@@ -28,10 +29,6 @@ trait HandlesDriverTrip
         $order = DB::transaction(function () use ($driver, $orderId) {
             // Lock the driver so two taps cannot take two orders at once.
             DriverProfile::query()->where('user_id', $driver->id)->lockForUpdate()->first();
-            if ($driver->activeDriverOrders()->exists()) {
-                throw ApiException::make('driver_busy', __('api.driver_busy'), 409);
-            }
-
             $order = Order::query()
                 ->where('id', strtoupper($orderId))
                 ->lockForUpdate()
@@ -39,6 +36,11 @@ trait HandlesDriverTrip
 
             if (! $order) {
                 throw ApiException::make('not_found', 'Order not found.', 404);
+            }
+
+            // Rush needs a free driver; Standard queues up to DriverQueue::max().
+            if (! DriverQueue::canTake($driver, $order)) {
+                throw ApiException::make('driver_busy', __('api.driver_busy'), 409);
             }
 
             if ((int) $order->status_id !== OrderStatus::AWAITING_DRIVER || $order->driver_id !== null) {
@@ -66,7 +68,10 @@ trait HandlesDriverTrip
                 ->where('id', $order->id)
                 ->where('status_id', OrderStatus::AWAITING_DRIVER)
                 ->whereNull('driver_id')
-                ->update(['driver_id' => $driver->id]);
+                ->update([
+                    'driver_id' => $driver->id,
+                    'queue_position' => DriverQueue::nextPosition((int) $driver->id),
+                ]);
 
             if ($claimed !== 1) {
                 throw ApiException::make('order_unavailable', 'Order is no longer available.', 409);
