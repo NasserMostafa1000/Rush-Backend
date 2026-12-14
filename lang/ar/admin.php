@@ -156,6 +156,7 @@ return [
         'arrival_geofence_meters' => 'نطاق الوصول الجغرافي (متر)',
         'dropoff_wait_minutes' => 'انتظار التسليم قبل الإلغاء (دقائق)',
         'app_commission_aed' => 'عمولة التطبيق (درهم)',
+        'min_order_fee' => 'أقل سعر للطلب (درهم)',
         'legal_audience' => 'جمهور التطبيق',
         'legal_doc' => 'المستند',
         'legal_terms' => 'الشروط والأحكام',

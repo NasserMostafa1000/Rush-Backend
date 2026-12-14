@@ -156,6 +156,7 @@ return [
         'arrival_geofence_meters' => 'Arrival geofence (meters)',
         'dropoff_wait_minutes' => 'Dropoff wait before cancel (minutes)',
         'app_commission_aed' => 'App commission (AED)',
+        'min_order_fee' => 'Minimum order fee (AED)',
         'legal_audience' => 'App audience',
         'legal_doc' => 'Document',
         'legal_terms' => 'Terms of service',

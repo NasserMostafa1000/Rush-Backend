@@ -147,6 +147,9 @@ class CatalogService
             'name' => $s->service_name,
             'standard_price' => $s->standard_price !== null ? (string) $s->standard_price : null,
             'rushing_time_price' => $s->rushing_time_price !== null ? (string) $s->rushing_time_price : null,
+            // Fixed fee added to every order + platform fee (dashboard settings).
+            'min_order_fee' => (string) \App\Business\Support\TripRules::minOrderFee(),
+            'app_commission' => (string) \App\Business\Support\TripRules::appCommission(),
             'currency' => strtoupper((string) config('services.stripe.currency', 'aed')),
         ];
     }

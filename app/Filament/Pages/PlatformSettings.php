@@ -58,6 +58,7 @@ class PlatformSettings extends Page implements HasForms
             'arrival_geofence_meters' => AppSetting::intValue('order.arrival_geofence_meters', 500),
             'dropoff_wait_minutes' => AppSetting::intValue('order.dropoff_wait_minutes', 15),
             'app_commission_aed' => AppSetting::getValue('order.app_commission_aed') ?? '5',
+            'min_order_fee' => AppSetting::getValue('order.min_order_fee') ?? '0',
         ]);
     }
 
@@ -204,6 +205,16 @@ class PlatformSettings extends Page implements HasForms
                                 'Flat app commission included in fee breakdowns (default AED 5).',
                                 'عمولة التطبيق الثابتة في بنود الرسوم (افتراضي 5 درهم).'
                             ),
+                        Forms\Components\TextInput::make('min_order_fee')
+                            ->label(__('admin.fields.min_order_fee'))
+                            ->numeric()
+                            ->required()
+                            ->minValue(0)
+                            ->validationAttribute(__('admin.fields.min_order_fee'))
+                            ->rushHelp(
+                                'Fixed AED added to every order on top of the per-km price. Example: 20 + (2 km × 10) = 40, plus the app commission. 0 turns it off.',
+                                'مبلغ ثابت بالدرهم يُضاف لكل طلب فوق سعر الكيلومترات. مثال: 20 + (2 كم × 10) = 40، وتُضاف عمولة التطبيق. 0 يلغيه.'
+                            ),
                     ])
                     ->columns(2),
             ])
@@ -233,6 +244,9 @@ class PlatformSettings extends Page implements HasForms
         AppSetting::setValue('order.arrival_geofence_meters', (string) (int) $state['arrival_geofence_meters']);
         AppSetting::setValue('order.dropoff_wait_minutes', (string) (int) $state['dropoff_wait_minutes']);
         AppSetting::setValue('order.app_commission_aed', (string) round((float) $state['app_commission_aed'], 2));
+        AppSetting::setValue('order.min_order_fee', (string) round((float) $state['min_order_fee'], 2));
+        // The apps read both fees from the services catalog.
+        app(\App\Business\Cache\SmartCache::class)->forget(\App\Business\Cache\SmartCache::CATALOG_SERVICES);
 
         Notification::make()
             ->title(__('admin.settings_saved'))

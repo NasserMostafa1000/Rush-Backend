@@ -45,6 +45,7 @@ class OrderController extends Controller
             'total' => ['nullable', 'numeric', 'min:0'],
             'subtotal' => ['nullable', 'numeric', 'min:0'],
             'tip_amount' => ['nullable', 'numeric', 'min:0'],
+            'base_fee' => ['nullable', 'numeric', 'min:0'],
             'distance_km' => ['nullable', 'numeric', 'min:0'],
             'payment_method' => ['nullable', 'string', 'in:card,cash'],
             'payer' => ['nullable', 'string', 'in:sender,receiver'],

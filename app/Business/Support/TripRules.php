@@ -43,6 +43,14 @@ final class TripRules
         return max(1, AppSetting::intValue('order.dropoff_wait_minutes', self::DEFAULT_DROPOFF_WAIT_MINUTES));
     }
 
+    /** Fixed fee added to every order on top of the per-km price (dashboard). */
+    public static function minOrderFee(): float
+    {
+        $raw = AppSetting::getValue('order.min_order_fee');
+
+        return $raw === null || $raw === '' ? 0.0 : max(0.0, round((float) $raw, 2));
+    }
+
     public static function appCommission(): float
     {
         $raw = AppSetting::getValue('order.app_commission_aed');

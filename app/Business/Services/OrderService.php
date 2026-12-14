@@ -77,6 +77,7 @@ class OrderService
         $tip = (float) ($payload['tip_amount'] ?? 0);
         $distance = isset($payload['distance_km']) ? (float) $payload['distance_km'] : null;
         [$distance, $subtotal, $payload] = $this->verifyRoadDistance($serviceId, $payload, $details, $subtotal, $distance);
+        [$subtotal, $payload] = $this->applyMinOrderFee($payload, $subtotal);
 
         $promoResult = $this->promos->resolveForUser($payload['promo_code'] ?? null, $user, $subtotal);
         $discount = (float) $promoResult['discount'];
@@ -302,6 +303,23 @@ class OrderService
     }
 
     /**
+     * Fixed minimum order fee from the dashboard, added on top of the km price.
+     * New apps send `base_fee` (already in their subtotal); older apps do not,
+     * so the server adds it. A different amount from the app is corrected.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{0: float, 1: array<string, mixed>}
+     */
+    private function applyMinOrderFee(array $payload, float $subtotal): array
+    {
+        $fee = TripRules::minOrderFee();
+        $sent = isset($payload['base_fee']) ? (float) $payload['base_fee'] : 0.0;
+        $payload['base_fee'] = $fee;
+
+        return [max(0.0, round($subtotal + $fee - $sent, 2)), $payload];
+    }
+
+    /**
      * Snapshot fee lines from client payload and/or catalog rates.
      *
      * @param  array<string, mixed>  $payload
@@ -341,6 +359,7 @@ class OrderService
 
         $breakdown = [
             'per_km_rate' => $perKm > 0 ? round($perKm, 2) : null,
+            'base_fee' => round((float) ($payload['base_fee'] ?? 0), 2),
             'distance_km' => $distance,
             'distance_fee' => $distanceFee,
             'vehicle_fee' => $vehicleFee,
