@@ -8,11 +8,14 @@
         "php": "^8.2",
         "filament/filament": "^3.3",
         "laravel/framework": "^11.0",
+        "laravel/octane": "^2.23",
         "laravel/reverb": "^1.0",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.9",
         "league/flysystem-aws-s3-v3": "^3.29",
         "ligorikus/h3-php": "^0.1.0",
+        "spiral/roadrunner-cli": "^3.1",
+        "spiral/roadrunner-http": "^4.2",
         "stripe/stripe-php": "^23.1"
     },
     "require-dev": {
