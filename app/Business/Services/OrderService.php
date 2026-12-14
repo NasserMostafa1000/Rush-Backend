@@ -36,6 +36,7 @@ class OrderService
         private readonly OrderApiPresenter $orderPresenter,
         private readonly SmartCache $cache,
         private readonly H3Service $h3,
+        private readonly RoadDistanceService $roads,
     ) {}
 
     /**
@@ -73,6 +74,7 @@ class OrderService
         $subtotal = (float) ($payload['subtotal'] ?? $payload['total'] ?? 0);
         $tip = (float) ($payload['tip_amount'] ?? 0);
         $distance = isset($payload['distance_km']) ? (float) $payload['distance_km'] : null;
+        [$distance, $subtotal, $payload] = $this->verifyRoadDistance($serviceId, $payload, $details, $subtotal, $distance);
 
         $promoResult = $this->promos->resolveForUser($payload['promo_code'] ?? null, $user, $subtotal);
         $discount = (float) $promoResult['discount'];
@@ -217,6 +219,57 @@ class OrderService
             'offer_search_radius_m' => TripRules::DEFAULT_OFFER_RADIUS_M,
             'offer_radius_expanded_at' => null,
         ])->save();
+    }
+
+    /**
+     * Server-side street distance (Google Routes) instead of trusting the app.
+     * Sum of pickup→dropoff per detail, same as the app. When it disagrees
+     * with the app beyond a small tolerance, the server distance wins and the
+     * distance fee / subtotal are corrected by the difference. If Google is
+     * unavailable the app's value is kept (logged).
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<int, mixed>  $details
+     * @return array{0: ?float, 1: float, 2: array<string, mixed>}
+     */
+    private function verifyRoadDistance(int $serviceId, array $payload, array $details, float $subtotal, ?float $distance): array
+    {
+        if (! $this->roads->enabled()) {
+            return [$distance, $subtotal, $payload];
+        }
+        $serverKm = 0.0;
+        foreach ($details as $row) {
+            if (! is_array($row) || ! isset($row['pickup_latitude'], $row['pickup_longitude'], $row['dropoff_latitude'], $row['dropoff_longitude'])) {
+                continue;
+            }
+            $km = $this->roads->km(
+                (float) $row['pickup_latitude'], (float) $row['pickup_longitude'],
+                (float) $row['dropoff_latitude'], (float) $row['dropoff_longitude'],
+            );
+            if ($km === null) {
+                \Illuminate\Support\Facades\Log::warning('Road distance unavailable; keeping app distance', ['app_km' => $distance]);
+
+                return [$distance, $subtotal, $payload];
+            }
+            $serverKm += $km;
+        }
+        $serverKm = round($serverKm, 2);
+        if ($serverKm <= 0) {
+            return [$distance, $subtotal, $payload];
+        }
+        $appKm = $distance ?? 0.0;
+        if (abs($serverKm - $appKm) <= max(0.5, $serverKm * 0.10)) {
+            return [$distance, $subtotal, $payload];
+        }
+
+        $snapshot = $this->initialPricingSnapshot($serviceId, $payload, $subtotal, $distance);
+        $perKm = (float) ($snapshot['per_km_rate'] ?? 0);
+        $oldFee = (float) ($snapshot['distance_fee'] ?? 0);
+        $newFee = TripRules::distanceFee($serverKm, $perKm);
+        $payload['distance_fee'] = $newFee;
+        \Illuminate\Support\Facades\Log::info('Road distance corrected', ['app_km' => $appKm, 'server_km' => $serverKm, 'fee_delta' => $newFee - $oldFee]);
+
+        return [$serverKm, max(0.0, round($subtotal + $newFee - $oldFee, 2)), $payload];
     }
 
     /**

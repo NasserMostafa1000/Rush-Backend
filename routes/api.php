@@ -84,6 +84,8 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/loyalty/history', [LoyaltyController::class, 'history']);
 
+        Route::post('/routes/preview', \App\Presentation\Http\Controllers\Api\Maps\RoutePreviewController::class)->middleware('throttle:120,1');
+
         Route::get('/orders', [OrderController::class, 'index']);
         Route::post('/orders', [OrderController::class, 'store']);
         Route::get('/orders/{order}', [OrderController::class, 'show']);

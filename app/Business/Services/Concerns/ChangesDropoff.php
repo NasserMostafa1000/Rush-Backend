@@ -41,8 +41,10 @@ trait ChangesDropoff
             $oldLat = (float) $detail->dropoff_latitude;
             $oldLng = (float) $detail->dropoff_longitude;
 
-            $extraMeters = $this->h3->distanceMeters($oldLat, $oldLng, $lat, $lng);
-            $extraKm = round($extraMeters / 1000.0, 2);
+            // Street distance from the old drop-off to the new one; straight line
+            // only if Google Routes is unavailable.
+            $extraKm = $this->roads->km($oldLat, $oldLng, $lat, $lng)
+                ?? round($this->h3->distanceMeters($oldLat, $oldLng, $lat, $lng) / 1000.0, 2);
             $perKm = TripRules::perKmRateFor($order);
             // Charge distance delta only; original app commission stays on the order.
             $changeFee = round(max(0.0, $extraKm) * $perKm, 2);

@@ -60,4 +60,8 @@ return [
         'app_name' => env('FCM_APP_NAME', env('APP_NAME', 'Rush')),
     ],
 
+    'google_routes' => [
+        'key' => env('GOOGLE_ROUTES_SERVER_KEY', ''),
+    ],
+
 ];
