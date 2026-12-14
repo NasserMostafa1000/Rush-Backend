@@ -31,7 +31,9 @@ class StripePaymentGateway
         $intent = $stripe->paymentIntents->create([
             'amount' => $amountMinor,
             'currency' => strtolower($currency),
-            'automatic_payment_methods' => ['enabled' => true],
+            // No methods that leave the app for a third-party site: the customer
+            // always finishes inside the payment sheet (card 3-D Secure/OTP included).
+            'automatic_payment_methods' => ['enabled' => true, 'allow_redirects' => 'never'],
             'metadata' => $metadata,
         ]);
 
