@@ -105,9 +105,13 @@ class NotificationService
 
     public function listFor(User $user, int $limit = 50): array
     {
+        // The app's current language (Accept-Language), so the inbox switches
+        // the moment the user changes it; one cache entry per language.
+        $lang = $this->displayLanguage($user);
+
         return $this->cache->remember(
-            $this->cache->notificationsKey((int) $user->id),
-            function () use ($user, $limit) {
+            $this->cache->notificationsKey((int) $user->id, $lang),
+            function () use ($user, $limit, $lang) {
                 $items = AppNotification::query()
                     ->where('user_id', $user->id)
                     ->orderByDesc('id')
@@ -115,7 +119,7 @@ class NotificationService
                     ->get();
 
                 return [
-                    'notifications' => $items->map(fn (AppNotification $n) => $this->present($n, $user))->values()->all(),
+                    'notifications' => $items->map(fn (AppNotification $n) => $this->present($n, $user, $lang))->values()->all(),
                     'unread_count' => AppNotification::query()
                         ->where('user_id', $user->id)
                         ->whereNull('read_at')
@@ -155,9 +159,19 @@ class NotificationService
         return ['updated' => $updated];
     }
 
-    private function present(AppNotification $n, User $user): array
+    private function displayLanguage(User $user): string
     {
-        $lang = $user->preferred_language === 'ar' ? 'ar' : 'en';
+        $app = app()->getLocale();
+        if (request()->hasHeader('Accept-Language') && in_array($app, ['en', 'ar'], true)) {
+            return $app;
+        }
+
+        return $user->preferred_language === 'ar' ? 'ar' : 'en';
+    }
+
+    private function present(AppNotification $n, User $user, ?string $lang = null): array
+    {
+        $lang ??= $this->displayLanguage($user);
         $data = is_array($n->data) ? $n->data : [];
         $category = (string) ($data['category'] ?? $this->inferCategory($n->route, $data));
 

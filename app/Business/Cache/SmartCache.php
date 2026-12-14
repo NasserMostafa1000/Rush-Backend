@@ -179,9 +179,9 @@ class SmartCache
         return "rush:driver:ratings:{$userId}";
     }
 
-    public function notificationsKey(int $userId): string
+    public function notificationsKey(int $userId, ?string $lang = null): string
     {
-        return "rush:notifications:user:{$userId}";
+        return "rush:notifications:user:{$userId}".($lang ? ":{$lang}" : '');
     }
 
     /**
@@ -197,7 +197,11 @@ class SmartCache
 
     public function invalidateNotifications(int $userId): void
     {
-        $this->invalidate([$this->notificationsKey($userId)]);
+        $this->invalidate([
+            $this->notificationsKey($userId),
+            $this->notificationsKey($userId, 'en'),
+            $this->notificationsKey($userId, 'ar'),
+        ]);
     }
 
     /** @internal testing */

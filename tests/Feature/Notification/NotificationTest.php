@@ -50,4 +50,23 @@ class NotificationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('unread_count', 0);
     }
+
+    public function test_inbox_and_push_language_follow_the_app_language_at_once(): void
+    {
+        $user = User::factory()->create(['preferred_language' => 'ar']);
+        Sanctum::actingAs($user);
+        app(NotificationService::class)->push($user, [
+            'title_en' => 'Hello', 'title_ar' => 'أهلا',
+            'body_en' => 'Body', 'body_ar' => 'نص',
+            'route' => '/loyalty',
+        ]);
+
+        $this->getJson('/api/v1/notifications', ['Accept-Language' => 'ar'])
+            ->assertJsonPath('notifications.0.title', 'أهلا');
+        // Switched to English: no stale Arabic from the cache.
+        $this->getJson('/api/v1/notifications', ['Accept-Language' => 'en'])
+            ->assertJsonPath('notifications.0.title', 'Hello');
+        // Pushes from now on are written in English too.
+        $this->assertSame('en', $user->fresh()->preferred_language);
+    }
 }
