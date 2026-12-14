@@ -82,6 +82,7 @@ trait CreatesOrderDetails
             'receiver_name' => (string) $row['receiver_name'],
             'receiver_phone' => (string) $row['receiver_phone'],
             'inside_the_package' => $inside,
+            'collect_payment' => (bool) ($row['collect_payment'] ?? false),
         ]);
     }
 

@@ -42,6 +42,7 @@ class OrderDetail extends Model
         'receiver_name',
         'receiver_phone',
         'inside_the_package',
+        'collect_payment',
         'picked_up_at',
         'delivered_at',
         'delivery_proof_path',
@@ -57,6 +58,7 @@ class OrderDetail extends Model
     {
         return [
             'transportation_id' => 'integer',
+            'collect_payment' => 'boolean',
             'delivery_preference_id' => 'integer',
             'delivery_speed_id' => 'integer',
             'minutes' => 'integer',

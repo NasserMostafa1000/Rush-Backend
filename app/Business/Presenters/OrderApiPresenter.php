@@ -161,6 +161,7 @@ class OrderApiPresenter
                     'receiver_name' => $d->receiver_name,
                     'receiver_phone' => $d->receiver_phone,
                     'inside_the_package' => $d->inside_the_package,
+                    'collect_payment' => (bool) $d->collect_payment,
                     'picked_up_at' => $d->picked_up_at?->utc()->toIso8601String(),
                     'pickup_arrived_at' => $d->pickup_arrived_at?->utc()->toIso8601String(),
                     'dropoff_arrived_at' => $d->dropoff_arrived_at?->utc()->toIso8601String(),

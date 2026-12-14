@@ -62,7 +62,7 @@ class DriverWalletTest extends TestCase
         return $driver->fresh();
     }
 
-    public function test_delivery_credits_wallet_and_cod_pending_then_payout(): void
+    public function test_cash_delivery_debits_app_commission_and_online_credits_net(): void
     {
         $driver = $this->completeApprovedOnlineDriver();
         $customer = User::factory()->create(['user_role_id' => UserRole::PERSONAL]);
@@ -106,28 +106,20 @@ class DriverWalletTest extends TestCase
 
         $this->getJson('/api/v1/driver/wallet')
             ->assertOk()
-            ->assertJsonPath('wallet.balance', '12.00') // 10 earning + 2 tip
-            ->assertJsonPath('wallet.available', '12.00');
+            ->assertJsonPath('wallet.balance', '-5.00'); // cash: driver keeps 27, owes 5 commission
 
         $this->getJson('/api/v1/driver/cod')
             ->assertOk()
-            ->assertJsonPath('cod.pending_orders', 1)
-            ->assertJsonPath('cod.pending_amount', '27.00');
+            ->assertJsonPath('cod.pending_orders', 0);
 
-        $payoutId = $this->postJson('/api/v1/driver/wallet/payouts', [
-            'amount' => 5,
-            'method' => 'bank',
-        ])->assertCreated()->json('payout.id');
+        $this->postJson('/api/v1/driver/wallet/payouts', ['amount' => 5, 'method' => 'bank'])
+            ->assertStatus(422);
 
-        $admin = User::factory()->create(['user_role_id' => UserRole::ADMIN]);
-        Sanctum::actingAs($admin);
-        $this->patchJson('/api/v1/admin/payouts/'.$payoutId, [
-            'status' => 'paid',
-        ])->assertOk()->assertJsonPath('payout.status', 'paid');
-
-        $this->postJson("/api/v1/admin/orders/{$orderId}/settle-cod")->assertOk()
-            ->assertJsonPath('order.cash_settlement_status', 'settled');
-
+        $order = \App\Data\Models\Order::query()->findOrFail($orderId);
+        $order->forceFill(['payment_method' => 'card'])->save();
+        app(\App\Business\Services\DriverWalletService::class)->creditDelivery($driver, $order->fresh());
+        $this->getJson('/api/v1/driver/wallet')->assertOk()
+            ->assertJsonPath('wallet.balance', '17.00'); // -5 + (27 − 5)
         Sanctum::actingAs($customer);
         $this->getJson("/api/v1/orders/{$orderId}/receipt")
             ->assertOk()
@@ -137,5 +129,25 @@ class DriverWalletTest extends TestCase
         $this->postJson('/api/v1/auth/terms/accept')
             ->assertOk()
             ->assertJsonPath('user.terms_accepted_at', fn ($v) => is_string($v) && $v !== '');
+    }
+
+    public function test_receiver_payer_marks_one_collecting_dropoff(): void
+    {
+        $customer = User::factory()->create(['user_role_id' => UserRole::PERSONAL]);
+        Sanctum::actingAs($customer);
+        $row = fn (string $name, bool $collect) => [
+            'transportation' => 'motorcycle', 'delivery_preference' => 'ring_the_bell',
+            'delivery_speed' => 'standard', 'pickup_latitude' => 25.1, 'pickup_longitude' => 55.2,
+            'dropoff_latitude' => 25.11, 'dropoff_longitude' => 55.21, 'pickup_address' => 'A',
+            'dropoff_address' => $name, 'sender_name' => 'A', 'sender_phone' => '971501111111',
+            'receiver_name' => $name, 'receiver_phone' => '971502222222', 'collect_payment' => $collect, 'inside_the_package' => 'box',
+        ];
+        $details = $this->postJson('/api/v1/orders', [
+            'service' => 'send a package', 'payment_method' => 'cash', 'payer' => 'receiver',
+            'subtotal' => 20, 'details' => [$row('R1', false), $row('R2', true), $row('R3', true)],
+        ]);
+        $details = $details->assertCreated()->json('order.details');
+
+        $this->assertSame([false, true, false], array_map(fn ($d) => $d['collect_payment'], $details));
     }
 }

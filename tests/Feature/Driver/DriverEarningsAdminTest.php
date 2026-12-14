@@ -120,18 +120,18 @@ class DriverEarningsAdminTest extends TestCase
             'stop_type' => 'dropoff', 'latitude' => 25.1101, 'longitude' => 55.2101,
         ])->assertOk();
         $this->postJson("/api/v1/driver/orders/{$orderId}/delivered")->assertOk()
-            ->assertJsonPath('order.driver_earning_amount', '17.50')
+            ->assertJsonPath('order.driver_earning_amount', '20.00') // 28 total − 3 tip − 5 commission
             ->assertJsonPath('order.status', 'delivered');
 
         $this->getJson('/api/v1/driver/earnings')
             ->assertOk()
             ->assertJsonPath('earnings.earnings_per_delivery', '17.50')
             ->assertJsonPath('earnings.delivered_orders', 1)
-            ->assertJsonPath('earnings.total_delivery_earnings', '17.50')
+            ->assertJsonPath('earnings.total_delivery_earnings', '20.00')
             ->assertJsonPath('earnings.total_tips', '3.00')
-            ->assertJsonPath('earnings.total_earnings', '20.50');
+            ->assertJsonPath('earnings.total_earnings', '23.00');
 
-        $this->assertSame('17.50', (string) Order::query()->where('id', $orderId)->value('driver_earning_amount'));
+        $this->assertSame('20.00', (string) Order::query()->where('id', $orderId)->value('driver_earning_amount'));
         $this->assertSame(OrderStatus::DELIVERED, (int) Order::query()->where('id', $orderId)->value('status_id'));
         $this->assertDatabaseHas('driver_profiles', [
             'user_id' => $driver->id,

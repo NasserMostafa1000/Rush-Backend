@@ -62,6 +62,8 @@ class OrderService
             throw ApiException::make('payer_invalid', 'payer must be sender or receiver.', 422);
         }
 
+        $details = $this->normalizeCollector($details, $payer);
+
         $pickupTiming = strtolower((string) ($payload['pickup_timing'] ?? 'asap'));
         if (! in_array($pickupTiming, ['asap', 'scheduled'], true)) {
             throw ApiException::make('pickup_timing_invalid', 'pickup_timing must be asap or scheduled.', 422);
@@ -219,6 +221,33 @@ class OrderService
             'offer_search_radius_m' => TripRules::DEFAULT_OFFER_RADIUS_M,
             'offer_radius_expanded_at' => null,
         ])->save();
+    }
+
+    /**
+     * Exactly one receiver collects payment when payer = receiver (the one the
+     * customer picked, else the last drop-off); none when the sender pays.
+     *
+     * @param  array<int, mixed>  $details
+     * @return array<int, mixed>
+     */
+    private function normalizeCollector(array $details, string $payer): array
+    {
+        $picked = null;
+        foreach ($details as $i => $row) {
+            if (is_array($row) && ! empty($row['collect_payment']) && $picked === null) {
+                $picked = $i;
+            }
+        }
+        if ($payer === 'receiver' && $picked === null) {
+            $picked = array_key_last($details);
+        }
+        foreach ($details as $i => $row) {
+            if (is_array($row)) {
+                $details[$i]['collect_payment'] = $payer === 'receiver' && $i === $picked;
+            }
+        }
+
+        return $details;
     }
 
     /**

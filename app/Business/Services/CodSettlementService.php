@@ -24,9 +24,12 @@ class CodSettlementService
             return;
         }
 
+        // Driver keeps the cash; the app commission is taken from the driver
+        // wallet at delivery, so nothing is left to remit.
         $order->forceFill([
             'cash_to_collect' => $order->total,
-            'cash_settlement_status' => 'pending',
+            'cash_settlement_status' => 'settled',
+            'cash_settled_at' => now('UTC'),
         ])->save();
     }
 

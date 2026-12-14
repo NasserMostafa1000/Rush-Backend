@@ -3,6 +3,7 @@
 namespace App\Business\Services;
 
 use App\Business\Exceptions\ApiException;
+use App\Business\Support\TripRules;
 use App\Data\Models\DriverPayoutRequest;
 use App\Data\Models\DriverWallet;
 use App\Data\Models\DriverWalletTransaction;
@@ -21,27 +22,53 @@ class DriverWalletService
     }
 
     /**
-     * Credit delivery earning + tip when an order is delivered.
+     * Settle a delivered order with the app commission (default AED 5):
+     * - cash: the driver keeps the cash, the wallet is debited the commission
+     *   (may go negative = driver owes the app);
+     * - online: the wallet is credited order total − commission.
      */
     public function creditDelivery(User $driver, Order $order): void
     {
-        $earning = (float) ($order->driver_earning_amount ?? 0);
-        $tip = (float) ($order->tip_amount ?? 0);
+        $total = (float) ($order->total ?? 0);
+        $commission = (float) ($order->app_commission ?? TripRules::appCommission());
 
-        DB::transaction(function () use ($driver, $order, $earning, $tip) {
+        DB::transaction(function () use ($driver, $order, $total, $commission) {
             $wallet = DriverWallet::query()->where('user_id', $driver->id)->lockForUpdate()->first();
             if (! $wallet) {
                 $wallet = $this->ensureWallet($driver);
                 $wallet = DriverWallet::query()->where('user_id', $driver->id)->lockForUpdate()->firstOrFail();
             }
 
-            if ($earning > 0) {
-                $this->creditLocked($wallet, $earning, 'delivery_earning', $order->id, 'Delivery earning');
+            if ($order->payment_method === 'cash') {
+                if ($commission > 0) {
+                    $this->debitLocked($wallet, $commission, 'app_commission', $order->id, 'App commission (cash order)');
+                }
+
+                return;
             }
-            if ($tip > 0) {
-                $this->creditLocked($wallet, $tip, 'tip', $order->id, 'Customer tip');
+            $net = round($total - $commission, 2);
+            if ($net > 0) {
+                $this->creditLocked($wallet, $net, 'delivery_earning', $order->id, 'Order total minus app commission');
+            } elseif ($net < 0) {
+                $this->debitLocked($wallet, -$net, 'app_commission', $order->id, 'App commission');
             }
         });
+    }
+
+    private function debitLocked(DriverWallet $wallet, float $amount, string $category, ?string $orderId, string $note): void
+    {
+        $newBalance = round((float) $wallet->balance - $amount, 2);
+        $wallet->forceFill(['balance' => $newBalance])->save();
+
+        DriverWalletTransaction::query()->create([
+            'user_id' => $wallet->user_id,
+            'type' => 'debit',
+            'category' => $category,
+            'amount' => $amount,
+            'balance_after' => $newBalance,
+            'order_id' => $orderId,
+            'note' => $note,
+        ]);
     }
 
     /** Credit a one-off amount (e.g. return fee after driver cancel at dropoff). */
