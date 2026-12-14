@@ -183,4 +183,38 @@ class DriverWalletTest extends TestCase
         $this->getJson('/api/v1/wallet')->assertOk()->assertJsonPath('wallet.balance', '150.00');
         $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('user.wallet_balance', '150.00');
     }
+
+    public function test_goods_are_collected_even_when_sender_pays_shipping(): void
+    {
+        $driver = $this->completeApprovedOnlineDriver('971508888302');
+        $sender = User::factory()->create(['user_role_id' => UserRole::STORE]);
+        Sanctum::actingAs($sender);
+        $orderId = $this->postJson('/api/v1/orders', [
+            'service' => 'send a package', 'payment_method' => 'cash', 'payer' => 'sender',
+            'subtotal' => 20,
+            'details' => [[
+                'transportation' => 'motorcycle', 'delivery_preference' => 'ring_the_bell',
+                'delivery_speed' => 'standard', 'pickup_latitude' => 25.1, 'pickup_longitude' => 55.2,
+                'dropoff_latitude' => 25.11, 'dropoff_longitude' => 55.21, 'pickup_address' => 'A',
+                'dropoff_address' => 'B', 'sender_name' => 'Shop', 'sender_phone' => '971501111111',
+                'receiver_name' => 'R', 'receiver_phone' => '971502222222', 'inside_the_package' => 'shoes',
+                'collect_amount' => 150,
+            ]],
+        ])->assertCreated()
+            ->assertJsonPath('order.details.0.collect_payment', false)
+            ->assertJsonPath('order.details.0.collect_amount', '150.00')
+            ->json('order.id');
+
+        Sanctum::actingAs($driver);
+        $this->postJson("/api/v1/driver/orders/{$orderId}/accept")->assertOk();
+        $this->postJson("/api/v1/driver/orders/{$orderId}/arrive", ['stop_type' => 'pickup', 'latitude' => 25.1001, 'longitude' => 55.2001])->assertOk();
+        $this->postJson("/api/v1/driver/orders/{$orderId}/picked-up")->assertOk();
+        $this->postJson("/api/v1/driver/orders/{$orderId}/arrive", ['stop_type' => 'dropoff', 'latitude' => 25.1101, 'longitude' => 55.2101])->assertOk();
+        $this->postJson("/api/v1/driver/orders/{$orderId}/delivered")->assertOk();
+
+        // Sender paid 20 shipping in cash at pickup, receiver paid 150 goods.
+        $this->getJson('/api/v1/driver/wallet')->assertOk()->assertJsonPath('wallet.balance', '-155.00');
+        Sanctum::actingAs($sender);
+        $this->getJson('/api/v1/wallet')->assertOk()->assertJsonPath('wallet.balance', '150.00');
+    }
 }
