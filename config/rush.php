@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'admin_ai_enabled' => (bool) env('RUSH_ADMIN_AI', false),
     /*
     |--------------------------------------------------------------------------
     | Smart in-memory + store cache

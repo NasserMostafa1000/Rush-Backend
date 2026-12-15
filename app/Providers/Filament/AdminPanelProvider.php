@@ -77,7 +77,8 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::BODY_END,
-                fn (): string => Blade::render('@include(\'filament.hooks.ask-ai-drawer\')'),
+                // Hidden for now: set RUSH_ADMIN_AI=true to bring the Ask AI drawer back.
+                fn (): string => config('rush.admin_ai_enabled') ? Blade::render('@include(\'filament.hooks.ask-ai-drawer\')') : '',
             )
             ->userMenuItems([
                 'change-password' => MenuItem::make()
