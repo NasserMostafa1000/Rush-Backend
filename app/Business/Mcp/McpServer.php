@@ -3,11 +3,13 @@
 namespace App\Business\Mcp;
 
 use App\Business\Exceptions\ApiException;
+use App\Business\Mcp\Tools\CustomerTools;
 use App\Business\Mcp\Tools\DriverTools;
 use App\Business\Mcp\Tools\OperationsTools;
 use App\Business\Mcp\Tools\OrderTools;
 use App\Business\Mcp\Tools\OverviewTools;
 use App\Business\Services\Dindex\AdminAgentToken;
+use App\Business\Services\Dindex\CustomerAgentToken;
 use App\Data\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -29,6 +31,7 @@ class McpServer
         private readonly OrderTools $orders,
         private readonly DriverTools $drivers,
         private readonly OperationsTools $operations,
+        private readonly CustomerTools $customer,
     ) {}
 
     /** @return array<string, mixed>|null null for notifications (no reply) */
@@ -47,7 +50,7 @@ class McpServer
                 'protocolVersion' => is_string($params['protocolVersion'] ?? null) ? $params['protocolVersion'] : self::PROTOCOL,
                 'capabilities' => ['tools' => ['listChanged' => false]],
                 'serverInfo' => ['name' => 'Rush Dashboard', 'version' => '1.0.0'],
-                'instructions' => 'Tools to run the Rush delivery dashboard (UAE). Amounts are AED, times are Dubai time. Every change needs the admin to confirm. Scheduled tasks arrive signed with dindex/signature (no dashboard session).',
+                'instructions' => 'Rush delivery (UAE). Dashboard admins (customer id rush-admin-…) use the dashboard tools. App customers (customer id rush-user-…) chat from the Rush app and may only use the my_ and rush_ tools, which see their own orders only. Amounts are AED, times are Dubai time. Every change needs the admin to confirm. Scheduled tasks arrive signed with dindex/signature (no dashboard session).',
             ]),
             'ping' => $this->result($id, new \stdClass),
             'tools/list' => $this->result($id, ['tools' => $this->listTools()]),
@@ -90,7 +93,25 @@ class McpServer
             return $this->error("Unknown tool {$name}.");
         }
 
-        $admin = $this->admin($meta, $name);
+        // App customers (rush-user-…) only get their own my_/rush_ tools; admins get the rest.
+        $isCustomerTool = in_array($name, CustomerTools::names(), true);
+        $customerId = is_string($meta['dindex/customer'] ?? null) ? $meta['dindex/customer'] : '';
+        if (str_starts_with($customerId, CustomerAgentToken::PREFIX)) {
+            if (! $isCustomerTool) {
+                return $this->error('This tool is for the Rush dashboard only. Use the my_ tools for their own orders.');
+            }
+            $admin = CustomerAgentToken::verify(
+                is_string($meta['dindex/customer-token'] ?? null) ? $meta['dindex/customer-token'] : null,
+                $customerId,
+            );
+            if ($admin === null) {
+                return $this->error('The customer session expired. Ask them to reopen the assistant in the Rush app.');
+            }
+        } elseif ($isCustomerTool) {
+            return $this->error('This tool is for a customer chatting from the Rush app.');
+        } else {
+            $admin = $this->admin($meta, $name);
+        }
         if ($admin === null) {
             Log::warning('dindex.mcp.unauthorized', [
                 'tool' => $name,
@@ -153,7 +174,7 @@ class McpServer
     {
         if ($this->tools === null) {
             $this->tools = [];
-            foreach ([$this->overview, $this->orders, $this->drivers, $this->operations] as $group) {
+            foreach ([$this->overview, $this->orders, $this->drivers, $this->operations, $this->customer] as $group) {
                 foreach ($group->tools() as $tool) {
                     $this->tools[$tool['name']] = $tool;
                 }

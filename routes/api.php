@@ -101,6 +101,11 @@ Route::prefix('v1')->group(function () {
         Route::patch('/orders/{order}/dropoff', [OrderController::class, 'changeDropoff']);
         Route::post('/orders/{order}/rate', [OrderController::class, 'rate']);
 
+        // AI assistant (D-INDEX) for the signed-in customer.
+        Route::post('/agent/messages', [\App\Presentation\Http\Controllers\Api\Agent\CustomerAgentController::class, 'chat'])->middleware('throttle:30,1');
+        Route::get('/agent/conversations', [\App\Presentation\Http\Controllers\Api\Agent\CustomerAgentController::class, 'conversations']);
+        Route::get('/agent/conversations/{conversation}/messages', [\App\Presentation\Http\Controllers\Api\Agent\CustomerAgentController::class, 'messages']);
+
         Route::get('/addresses', [SavedAddressController::class, 'index']);
         Route::post('/addresses', [SavedAddressController::class, 'store']);
         Route::patch('/addresses/{address}', [SavedAddressController::class, 'update']);
