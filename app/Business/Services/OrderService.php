@@ -166,7 +166,12 @@ class OrderService
                 $this->points->spend($user, $loyaltyPoints, $order->id);
             }
 
-            $payment = $this->payments->createForOrder($order, $user, $paymentMethod);
+            $payment = $this->payments->createForOrder(
+                $order,
+                $user,
+                $paymentMethod,
+                $paymentMethod === 'card' ? ($payload['saved_card_id'] ?? null) : null,
+            );
 
             if ($paymentMethod === 'cash' || $payment->isPaid()) {
                 // already in awaiting_cash / confirmed

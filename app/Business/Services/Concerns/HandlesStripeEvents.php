@@ -37,6 +37,13 @@ trait HandlesStripeEvents
             }
         }
 
+        match ($type) {
+            'setup_intent.succeeded' => $this->cards->onSetupIntentSucceeded($event->data->object),
+            'payment_method.updated', 'payment_method.automatically_updated' => $this->cards->onPaymentMethodUpdated($event->data->object),
+            'payment_method.detached' => $this->cards->onPaymentMethodDetached($event->data->object),
+            default => null,
+        };
+
         return ['received' => true];
     }
 

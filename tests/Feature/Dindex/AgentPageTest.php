@@ -14,7 +14,7 @@ class AgentPageTest extends TestCase
 
     public function test_the_agent_page_and_driver_page_render_for_an_admin(): void
     {
-        config(['dindex.api_key' => 'key']);
+        config(['dindex.api_key' => 'key', 'rush.admin_ai_enabled' => true]);
         $admin = User::factory()->create(['user_role_id' => UserRole::ADMIN]);
         $driver = User::factory()->create(['user_role_id' => UserRole::DRIVER]);
         DriverProfile::query()->create(['user_id' => $driver->id, 'verification_status' => 'under_review',

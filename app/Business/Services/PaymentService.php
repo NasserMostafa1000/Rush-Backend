@@ -22,9 +22,10 @@ class PaymentService
         private readonly StripePaymentGateway $stripe,
         private readonly NotificationService $notifications,
         private readonly LoyaltyPointsService $points,
+        private readonly SavedCardService $cards,
     ) {}
 
-    public function createForOrder(Order $order, User $user, string $method): Payment
+    public function createForOrder(Order $order, User $user, string $method, ?string $savedCardId = null): Payment
     {
         $method = strtolower($method);
         $amount = (float) $order->total;
@@ -60,6 +61,10 @@ class PaymentService
             ]);
         }
 
+        if ($savedCardId) {
+            return $this->chargeSavedCard($order, $user, $savedCardId, $amount, $minor, $currency);
+        }
+
         $intent = $this->stripe->createPaymentIntent($minor, $currency, [
             'order_id' => $order->id,
             'user_id' => (string) $user->id,
@@ -77,6 +82,44 @@ class PaymentService
             'stripe_payment_intent_id' => $intent['id'],
             'stripe_client_secret' => $intent['client_secret'],
             'meta' => ['stripe_status' => $intent['status']],
+        ]);
+    }
+
+    /**
+     * Pay with a saved card while the customer is in the app. The amount is
+     * the order total stored on the server. The order is marked paid only by
+     * the payment_intent.succeeded webhook; 3-D Secure (requires_action) is
+     * finished in the app with the returned client secret.
+     */
+    private function chargeSavedCard(Order $order, User $user, string $savedCardId, float $amount, int $minor, string $currency): Payment
+    {
+        $card = $this->cards->forCharge($user, $savedCardId);
+        $intent = $this->stripe->chargeSavedCard(
+            $minor,
+            $currency,
+            (string) $user->stripe_customer_id,
+            $card->stripe_payment_method_id,
+            ['order_id' => $order->id, 'user_id' => (string) $user->id, 'saved_card' => $card->public_id],
+            'rush-order-'.$order->id.'-charge',
+        );
+
+        return Payment::query()->create([
+            'public_id' => (string) Str::ulid(),
+            'order_id' => $order->id,
+            'user_id' => $user->id,
+            'provider' => 'stripe',
+            'method' => 'card',
+            'status' => $intent['status'] === 'requires_payment_method' ? 'failed' : 'requires_action',
+            'amount' => $amount,
+            'currency' => $currency,
+            'stripe_payment_intent_id' => $intent['id'],
+            'stripe_client_secret' => $intent['client_secret'],
+            'meta' => [
+                'stripe_status' => $intent['status'],
+                'saved_card_id' => $card->public_id,
+                'card' => $card->brand.' '.$card->last4,
+                'error' => $intent['error'],
+            ],
         ]);
     }
 
@@ -235,6 +278,10 @@ class PaymentService
             'amount' => (string) $p->amount,
             'currency' => $p->currency,
             'client_secret' => $p->stripe_client_secret,
+            'stripe_status' => $p->meta['stripe_status'] ?? null,
+            'saved_card_id' => $p->meta['saved_card_id'] ?? null,
+            'card' => $p->meta['card'] ?? null,
+            'error' => $p->meta['error'] ?? null,
             'publishable_key' => $p->method === 'card' ? config('services.stripe.key') : null,
             'transaction_id' => $p->transaction_id,
             'refund_id' => $p->stripe_refund_id,

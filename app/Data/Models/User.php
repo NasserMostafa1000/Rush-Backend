@@ -55,6 +55,7 @@ class User extends Authenticatable implements FilamentUser
     }
 
     protected $fillable = [
+        'stripe_customer_id',
         'public_id',
         'invite_code',
         'invited_by_user_id',
@@ -136,6 +137,11 @@ class User extends Authenticatable implements FilamentUser
     public function notifications(): HasMany
     {
         return $this->hasMany(AppNotification::class);
+    }
+
+    public function savedCards(): HasMany
+    {
+        return $this->hasMany(SavedCard::class);
     }
 
     public function savedAddresses(): HasMany

@@ -48,6 +48,7 @@ class OrderController extends Controller
             'base_fee' => ['nullable', 'numeric', 'min:0'],
             'distance_km' => ['nullable', 'numeric', 'min:0'],
             'payment_method' => ['nullable', 'string', 'in:card,cash'],
+            'saved_card_id' => ['nullable', 'string', 'max:40'],
             'payer' => ['nullable', 'string', 'in:sender,receiver'],
             'pickup_timing' => ['nullable', 'string', 'in:asap,scheduled'],
             'scheduled_pickup_at' => ['nullable', 'date'],

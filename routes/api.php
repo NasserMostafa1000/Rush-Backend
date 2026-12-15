@@ -20,6 +20,7 @@ use App\Presentation\Http\Controllers\Api\Loyalty\LoyaltyController;
 use App\Presentation\Http\Controllers\Api\Notification\NotificationController;
 use App\Presentation\Http\Controllers\Api\Order\OrderController;
 use App\Presentation\Http\Controllers\Api\Order\ReceiptController;
+use App\Presentation\Http\Controllers\Api\Payment\SavedCardController;
 use App\Presentation\Http\Controllers\Api\Payment\StripeWebhookController;
 use App\Presentation\Http\Controllers\Api\Support\SupportTicketController;
 use App\Presentation\Http\Controllers\Dindex\McpController;
@@ -106,6 +107,11 @@ Route::prefix('v1')->group(function () {
         Route::get('/agent/conversations', [\App\Presentation\Http\Controllers\Api\Agent\CustomerAgentController::class, 'conversations']);
         Route::get('/agent/conversations/{conversation}/messages', [\App\Presentation\Http\Controllers\Api\Agent\CustomerAgentController::class, 'messages']);
 
+        Route::get('/payment-methods', [SavedCardController::class, 'index']);
+        Route::post('/payment-methods/setup-intent', [SavedCardController::class, 'setupIntent'])->middleware('throttle:10,1');
+        Route::post('/payment-methods', [SavedCardController::class, 'store'])->middleware('throttle:20,1');
+        Route::post('/payment-methods/{card}/default', [SavedCardController::class, 'makeDefault']);
+        Route::delete('/payment-methods/{card}', [SavedCardController::class, 'destroy']);
         Route::get('/addresses', [SavedAddressController::class, 'index']);
         Route::post('/addresses', [SavedAddressController::class, 'store']);
         Route::patch('/addresses/{address}', [SavedAddressController::class, 'update']);
