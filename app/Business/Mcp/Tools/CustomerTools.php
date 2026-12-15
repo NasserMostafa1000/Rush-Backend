@@ -25,7 +25,10 @@ final class CustomerTools extends ToolGroup
     /** @return list<string> */
     public static function names(): array
     {
-        return ['my_profile', 'my_orders', 'my_order', 'track_my_order', 'cancel_my_order', 'my_saved_addresses', 'my_balance', 'rush_prices'];
+        return array_merge(
+            ['my_profile', 'my_orders', 'my_order', 'track_my_order', 'cancel_my_order', 'my_saved_addresses', 'my_balance', 'rush_prices'],
+            CustomerServiceTools::names(),
+        );
     }
 
     public function tools(): array

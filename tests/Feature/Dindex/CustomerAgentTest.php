@@ -76,4 +76,17 @@ class CustomerAgentTest extends TestCase
         Sanctum::actingAs(User::factory()->create());
         $this->postJson('/api/v1/agent/messages', [])->assertStatus(422);
     }
+
+    public function test_service_tools_answer_guides_and_save_addresses_for_the_caller_only(): void
+    {
+        $me = User::factory()->create(['user_role_id' => UserRole::PERSONAL]);
+
+        $guide = $this->tool('rush_app_guide', [], $this->meta($me))->assertOk()->json('result.content.0.text');
+        $this->assertStringContainsString('Ready to send', $guide);
+
+        $this->tool('add_saved_address', [
+            'label' => 'home', 'address' => 'Marina Tower, Dubai', 'latitude' => 25.08, 'longitude' => 55.14,
+        ], $this->meta($me))->assertOk()->assertJsonMissingPath('result.isError');
+        $this->assertDatabaseHas('saved_addresses', ['user_id' => $me->id, 'address' => 'Marina Tower, Dubai']);
+    }
 }

@@ -3,6 +3,7 @@
 namespace App\Business\Mcp;
 
 use App\Business\Exceptions\ApiException;
+use App\Business\Mcp\Tools\CustomerServiceTools;
 use App\Business\Mcp\Tools\CustomerTools;
 use App\Business\Mcp\Tools\DriverTools;
 use App\Business\Mcp\Tools\OperationsTools;
@@ -32,6 +33,7 @@ class McpServer
         private readonly DriverTools $drivers,
         private readonly OperationsTools $operations,
         private readonly CustomerTools $customer,
+        private readonly CustomerServiceTools $customerService,
     ) {}
 
     /** @return array<string, mixed>|null null for notifications (no reply) */
@@ -174,7 +176,7 @@ class McpServer
     {
         if ($this->tools === null) {
             $this->tools = [];
-            foreach ([$this->overview, $this->orders, $this->drivers, $this->operations, $this->customer] as $group) {
+            foreach ([$this->overview, $this->orders, $this->drivers, $this->operations, $this->customer, $this->customerService] as $group) {
                 foreach ($group->tools() as $tool) {
                     $this->tools[$tool['name']] = $tool;
                 }
