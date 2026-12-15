@@ -37,6 +37,7 @@ class OrderService
         private readonly SmartCache $cache,
         private readonly H3Service $h3,
         private readonly RoadDistanceService $roads,
+        private readonly SavedAddressService $savedAddresses,
     ) {}
 
     /**
@@ -196,6 +197,9 @@ class OrderService
         });
 
         [$order, $payment] = $result;
+
+        // Keep the customer's own place in their saved addresses (deduped).
+        $this->savedAddresses->rememberFromOrder($user, $serviceId, $details);
 
         // Cash/free orders start as awaiting_driver → nearby matching vehicle drivers (H3).
         // A later scheduled order is offered by the scheduler shortly before its time.

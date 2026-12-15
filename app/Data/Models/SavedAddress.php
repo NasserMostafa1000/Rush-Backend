@@ -11,6 +11,8 @@ class SavedAddress extends Model
         'user_id',
         'label',
         'address',
+        'building_name',
+        'apartment_number',
         'latitude',
         'longitude',
         'notes',

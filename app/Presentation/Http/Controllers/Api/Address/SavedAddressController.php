@@ -24,6 +24,8 @@ class SavedAddressController extends Controller
             'address' => ['required', 'string', 'max:255'],
             'latitude' => ['required', 'numeric'],
             'longitude' => ['required', 'numeric'],
+            'building_name' => ['nullable', 'string', 'max:120'],
+            'apartment_number' => ['nullable', 'string', 'max:40'],
             'notes' => ['nullable', 'string', 'max:200'],
         ]);
 
@@ -37,6 +39,8 @@ class SavedAddressController extends Controller
             'address' => ['nullable', 'string', 'max:255'],
             'latitude' => ['nullable', 'numeric'],
             'longitude' => ['nullable', 'numeric'],
+            'building_name' => ['nullable', 'string', 'max:120'],
+            'apartment_number' => ['nullable', 'string', 'max:40'],
             'notes' => ['nullable', 'string', 'max:200'],
         ]);
 
