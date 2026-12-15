@@ -13,6 +13,11 @@ class ViewOrder extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Actions\Action::make('receipt')
+                ->label(__('receipt.title'))
+                ->icon('heroicon-o-document-text')
+                ->url(fn (): string => \App\Business\Services\ReceiptService::signedUrl($this->record->id, app()->getLocale()))
+                ->openUrlInNewTab(),
             Actions\EditAction::make(),
         ];
     }

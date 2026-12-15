@@ -54,34 +54,123 @@ class ReceiptService
                 'details' => $presented['details'] ?? [],
                 'download' => [
                     'format' => 'html',
-                    'url' => url('/api/v1/orders/'.$order->id.'/receipt.html'),
+                    'url' => self::signedUrl($order->id, (string) ($user->preferred_language ?: app()->getLocale())),
                 ],
             ],
         ];
     }
 
+    /** Public link that works in any browser for 7 days, no login needed. */
+    public static function signedUrl(string $orderId, string $lang): string
+    {
+        // Signed without the host: behind the proxy the scheme can differ.
+        return url(\Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'receipt.show',
+            now()->addDays(7),
+            ['order' => $orderId, 'lang' => in_array($lang, ['ar', 'en'], true) ? $lang : 'en'],
+            false,
+        ));
+    }
+
     public function htmlForUser(User $user, string $orderId): string
     {
-        $payload = $this->forUser($user, $orderId)['receipt'];
-        $lines = [];
-        $lines[] = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'.$payload['receipt_number'].'</title>';
-        $lines[] = '<style>body{font-family:Arial,sans-serif;padding:24px;color:#111}h1{margin:0 0 8px}.muted{color:#666}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{border-bottom:1px solid #eee;padding:8px;text-align:left}</style></head><body>';
-        $lines[] = '<h1>Rush Receipt</h1>';
-        $lines[] = '<p class="muted">'.$payload['receipt_number'].' · '.$payload['issued_at'].'</p>';
-        $lines[] = '<p><strong>Order:</strong> '.$payload['order_id'].'<br><strong>Service:</strong> '.e((string) $payload['service']).'<br><strong>Status:</strong> '.e((string) $payload['status']).'</p>';
-        $lines[] = '<p><strong>Customer:</strong> '.e((string) ($payload['customer']['name'] ?? '')).' · '.e((string) ($payload['customer']['phone'] ?? '')).'</p>';
-        $lines[] = '<table><tr><th>Item</th><th>Amount</th></tr>';
-        $lines[] = '<tr><td>Subtotal</td><td>'.$payload['subtotal'].' '.$payload['currency'].'</td></tr>';
-        $lines[] = '<tr><td>Discount</td><td>'.$payload['discount_amount'].' '.$payload['currency'].'</td></tr>';
-        $lines[] = '<tr><td>Loyalty discount</td><td>'.$payload['loyalty_discount_amount'].' '.$payload['currency'].'</td></tr>';
-        $lines[] = '<tr><td>Tip</td><td>'.$payload['tip_amount'].' '.$payload['currency'].'</td></tr>';
-        $lines[] = '<tr><td><strong>Total</strong></td><td><strong>'.$payload['total'].' '.$payload['currency'].'</strong></td></tr>';
-        $lines[] = '</table>';
-        if (! empty($payload['transaction_id'])) {
-            $lines[] = '<p><strong>Transaction:</strong> '.e((string) $payload['transaction_id']).'</p>';
+        $exists = Order::query()->where('id', strtoupper($orderId))->where('user_id', $user->id)->exists();
+        if (! $exists) {
+            throw ApiException::make('not_found', 'Order not found.', 404);
         }
-        $lines[] = '</body></html>';
 
-        return implode("\n", $lines);
+        return $this->html(strtoupper($orderId), (string) ($user->preferred_language ?: app()->getLocale()));
+    }
+
+    /** Printable receipt in the reader's language: who pays, paid or not, every charge. */
+    public function html(string $orderId, string $lang): string
+    {
+        $lang = in_array($lang, ['ar', 'en'], true) ? $lang : 'en';
+        $order = Order::query()
+            ->with(['service', 'payments', 'details', 'promoCode', 'driver', 'user'])
+            ->findOrFail($orderId);
+
+        $previous = app()->getLocale();
+        app()->setLocale($lang);
+        try {
+            return view('receipt', ['r' => $this->viewData($order, $lang)])->render();
+        } finally {
+            app()->setLocale($previous);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function viewData(Order $order, string $lang): array
+    {
+        $tz = 'Asia/Dubai';
+        $date = fn ($d) => $d?->copy()->timezone($tz)->format('Y-m-d H:i');
+        $payment = $order->payments->sortByDesc('id')->first();
+        $status = \App\Data\Models\OrderStatus::codeFromId((int) $order->status_id);
+        $method = (string) $order->payment_method;
+
+        $pay = match (true) {
+            $payment?->status === 'refunded' => 'refunded',
+            $payment?->status === 'paid' => 'paid',
+            $status === 'cancelled' => 'cancelled',
+            $method === 'cash' && $status === 'delivered' => 'collected',
+            $method === 'cash' => 'due',
+            default => 'pending',
+        };
+
+        $b = is_array($order->pricing_breakdown) ? $order->pricing_breakdown : [];
+        $charges = array_filter([
+            'base_fee' => (float) ($b['base_fee'] ?? 0),
+            'distance_fee' => (float) ($order->distance_fee ?? $b['distance_fee'] ?? 0),
+            'vehicle_fee' => (float) ($order->vehicle_fee ?? $b['vehicle_fee'] ?? 0),
+            'app_commission' => (float) ($order->app_commission ?? $b['app_commission'] ?? 0),
+            'location_change_fee' => (float) ($order->location_change_fee ?? 0),
+            'return_fee' => (float) ($order->return_distance_fee ?? 0),
+            'cancellation_fee' => (float) ($order->cancellation_fee_total ?? 0),
+        ], fn ($v) => $v > 0);
+
+        $logoPath = public_path('images/rush-logo.png');
+
+        return [
+            'lang' => $lang,
+            'logo' => is_file($logoPath) ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($logoPath)) : null,
+            'receipt_number' => 'RCP-'.$order->id,
+            'order_id' => $order->id,
+            'issued_at' => $date(now()),
+            'ordered_at' => $date($order->ordered_at ?? $order->created_at),
+            'delivered_at' => $date($order->delivered_at),
+            'service' => (string) ($order->service?->service_name ?? '-'),
+            'status' => __('receipt.statuses.'.$status),
+            'customer' => trim(($order->user?->name ?? '').' '.($order->user?->phone ?? '')),
+            'driver' => $order->driver?->name,
+            'method' => __('receipt.methods.'.($method === 'card' ? 'card' : 'cash')),
+            'payer' => __('receipt.payers.'.($order->payer === 'receiver' ? 'receiver' : 'sender')),
+            'pay_status' => __('receipt.pay_status.'.$pay),
+            'pay_class' => match ($pay) {
+                'paid', 'collected' => 'ok',
+                'refunded', 'cancelled' => 'bad',
+                default => 'warn',
+            },
+            'paid_at' => $date($payment?->paid_at),
+            'transaction' => $payment?->transaction_id,
+            'currency' => strtoupper((string) config('services.stripe.currency', 'aed')),
+            'distance' => $order->distance_km !== null ? number_format((float) $order->distance_km, 1) : null,
+            'stops' => $order->details->map(fn ($d) => [
+                'pickup' => trim(implode(' · ', array_filter([$d->pickup_address, $d->pickup_building_name, $d->pickup_apartment_number]))),
+                'dropoff' => trim(implode(' · ', array_filter([$d->dropoff_address, $d->dropoff_building_name, $d->dropoff_apartment_number]))),
+                'sender' => trim(implode(' · ', array_filter([$d->sender_name, $d->sender_phone]))),
+                'receiver' => trim(implode(' · ', array_filter([$d->receiver_name, $d->receiver_phone]))),
+                'package' => $d->inside_the_package ?: $d->package_size,
+                'collect' => (float) ($d->collect_amount ?? 0),
+            ])->values()->all(),
+            'charges' => $charges,
+            'subtotal' => (float) $order->subtotal,
+            'discount' => (float) $order->discount_amount,
+            'promo' => $order->promoCode?->code,
+            'loyalty' => (float) $order->loyalty_discount_amount,
+            'tip' => (float) $order->tip_amount,
+            'total' => (float) $order->total,
+        ];
     }
 }

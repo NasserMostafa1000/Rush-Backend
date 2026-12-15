@@ -268,6 +268,11 @@ class OrderResource extends Resource
                         app(CodSettlementService::class)->settle($record->id, auth()->user());
                         Notification::make()->title('COD settled')->success()->send();
                     }),
+                Tables\Actions\Action::make('receipt')
+                    ->label(__('receipt.title'))
+                    ->icon('heroicon-o-document-text')
+                    ->url(fn (Order $record): string => \App\Business\Services\ReceiptService::signedUrl($record->id, app()->getLocale()))
+                    ->openUrlInNewTab(),
                 Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
             ])
