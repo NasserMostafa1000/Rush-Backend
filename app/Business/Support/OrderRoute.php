@@ -97,6 +97,7 @@ class OrderRoute
                 'notes' => $isPickup ? $first->pickup_notes : $first->dropoff_notes,
                 'building_name' => $isPickup ? $first->pickup_building_name : $first->dropoff_building_name,
                 'apartment_number' => $isPickup ? $first->pickup_apartment_number : $first->dropoff_apartment_number,
+                'place_type' => $isPickup ? $first->pickup_place_type : $first->dropoff_place_type,
                 'delivery_preference' => $isPickup ? null : $first->deliveryPreference?->code,
                 'collect_payment' => ! $isPickup && $details->contains(fn (OrderDetail $d) => (bool) $d->collect_payment),
                 'collect_amount' => $isPickup ? null : number_format((float) $details->sum(fn (OrderDetail $d) => (float) ($d->collect_amount ?? 0)), 2, '.', ''),

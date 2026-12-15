@@ -66,9 +66,11 @@ trait CreatesOrderDetails
             'pickup_address' => $row['pickup_address'] ?? null,
             'pickup_building_name' => $this->clip($row['pickup_building_name'] ?? null, 120),
             'pickup_apartment_number' => $this->clip($row['pickup_apartment_number'] ?? null, 40),
+            'pickup_place_type' => $this->placeType($row['pickup_place_type'] ?? null),
             'dropoff_address' => $row['dropoff_address'] ?? null,
             'dropoff_building_name' => $this->clip($row['dropoff_building_name'] ?? null, 120),
             'dropoff_apartment_number' => $this->clip($row['dropoff_apartment_number'] ?? null, 40),
+            'dropoff_place_type' => $this->placeType($row['dropoff_place_type'] ?? null),
             'package_size' => $row['package_size'] ?? null,
             'pickup_notes' => $this->clip($row['pickup_notes'] ?? null, 200),
             'dropoff_notes' => $this->clip($row['dropoff_notes'] ?? null, 200),
@@ -217,5 +219,13 @@ trait CreatesOrderDetails
         }
 
         return mb_substr((string) $value, 0, $max);
+    }
+
+    /** Home or work: the app labels the unit number apartment or office. */
+    private function placeType(mixed $value): ?string
+    {
+        $v = strtolower(trim((string) $value));
+
+        return in_array($v, ['home', 'work'], true) ? $v : null;
     }
 }
