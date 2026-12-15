@@ -53,16 +53,17 @@ class AgentChatController extends Controller
         $body = $upstream['body'];
 
         return response()->stream(function () use ($body): void {
-            while (ob_get_level() > 0) {
-                ob_end_flush();
-            }
+            // Never close output buffers here: under Octane the PSR bridge owns
+            // one and fails with a 500 when it is gone.
             while (! $body->eof()) {
                 $chunk = $body->read(1024);
                 if ($chunk === '') {
                     continue;
                 }
                 echo $chunk;
-                flush();
+                if (ob_get_level() === 0) {
+                    flush();
+                }
                 if (connection_aborted()) {
                     break;
                 }
