@@ -11,3 +11,4 @@ Artisan::command('inspire', function () {
 Schedule::command('rush:process-awaiting-driver-offers')->everyThirtySeconds();
 Schedule::command('rush:cache-outbox-drain')->everyMinute();
 Schedule::command('rush:purge-draft-id-docs --hours=2')->everyFifteenMinutes();
+Schedule::command('rush:expire-unpaid-orders')->everyMinute()->withoutOverlapping();
