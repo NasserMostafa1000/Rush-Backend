@@ -68,7 +68,9 @@ class SavedAddressService
      */
     public function rememberFromOrder(User $user, int $serviceId, array $details): void
     {
-        $side = in_array($serviceId, [Service::RECEIVE_A_PACKAGE, Service::PERSONAL_SHOPPING], true)
+        // Several orders share one pickup (the store), so that is the own place.
+        $side = count($details) === 1
+            && in_array($serviceId, [Service::RECEIVE_A_PACKAGE, Service::PERSONAL_SHOPPING], true)
             ? 'dropoff' : 'pickup';
 
         foreach ($details as $row) {
