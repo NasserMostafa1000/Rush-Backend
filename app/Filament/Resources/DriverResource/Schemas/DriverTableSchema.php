@@ -41,6 +41,7 @@ final class DriverTableSchema
                     ->color(fn (?string $state): string => DriverAdminPresenter::statusBadgeColor($state)),
                 Tables\Columns\TextColumn::make('ai_decision')
                     ->label('AI')
+                    ->visible(fn (): bool => (bool) config('rush.admin_ai_enabled'))
                     ->badge()
                     ->state(fn (User $record): ?string => $record->driverProfile?->ai_check['decision'] ?? null)
                     ->formatStateUsing(fn (?string $state): string => $state ? __('admin.ai_check.result_'.$state) : '—')

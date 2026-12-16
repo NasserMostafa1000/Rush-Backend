@@ -45,6 +45,7 @@ final class DriverInfolistSchema
 
             Infolists\Components\Section::make(__('admin.ai_check.section'))
                 ->icon('heroicon-o-sparkles')
+                ->visible(fn (): bool => (bool) config('rush.admin_ai_enabled'))
                 ->schema([
                     Infolists\Components\ViewEntry::make('ai_check')
                         ->label('')

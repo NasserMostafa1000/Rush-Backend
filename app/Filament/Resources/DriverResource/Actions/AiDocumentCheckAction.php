@@ -22,7 +22,7 @@ final class AiDocumentCheckAction
             ->label(__('admin.ai_check.action'))
             ->icon('heroicon-o-sparkles')
             ->color('info')
-            ->visible(fn (): bool => filled(config('dindex.api_key')))
+            ->visible(fn (): bool => config('rush.admin_ai_enabled') && filled(config('dindex.api_key')))
             ->modalDescription(__('admin.ai_check.help'))
             ->form([self::applyToggle()])
             ->action(function (array $data, $record) use ($after): void {
@@ -50,7 +50,7 @@ final class AiDocumentCheckAction
             ->label(__('admin.ai_check.bulk'))
             ->icon('heroicon-o-sparkles')
             ->color('info')
-            ->visible(fn (): bool => filled(config('dindex.api_key')))
+            ->visible(fn (): bool => config('rush.admin_ai_enabled') && filled(config('dindex.api_key')))
             ->modalDescription(__('admin.ai_check.bulk_help'))
             ->form([self::applyToggle()])
             ->action(function (Collection $records, array $data): void {
