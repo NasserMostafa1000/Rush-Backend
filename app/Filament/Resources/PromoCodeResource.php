@@ -54,7 +54,7 @@ class PromoCodeResource extends Resource
                 ),
             Forms\Components\Select::make('type')
                 ->label(__('admin.fields.type'))
-                ->options(['fixed' => 'Fixed AED', 'percent' => 'Percent'])
+                ->options(['fixed' => __('admin.values.fixed_aed'), 'percent' => __('admin.values.percent')])
                 ->required()
                 ->validationAttribute(__('admin.fields.type'))
                 ->rushHelp(
@@ -131,7 +131,7 @@ class PromoCodeResource extends Resource
                 Tables\Filters\TernaryFilter::make('is_active')->label(__('admin.fields.is_active')),
                 Tables\Filters\SelectFilter::make('type')
                     ->label(__('admin.fields.type'))
-                    ->options(['fixed' => 'Fixed', 'percent' => 'Percent']),
+                    ->options(['fixed' => __('admin.values.fixed'), 'percent' => __('admin.values.percent')]),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),

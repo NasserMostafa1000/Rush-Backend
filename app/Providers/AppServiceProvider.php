@@ -98,6 +98,17 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
+        // Every field/column/entry/filter without its own ->label() gets a
+        // translated one, so no English leaks into the Arabic dashboard.
+        Field::configureUsing(fn (Field $c) => $c->label(fn () => \App\Filament\Support\AutoLabel::for($c->getName())));
+        \Filament\Tables\Columns\Column::configureUsing(fn (\Filament\Tables\Columns\Column $c) => $c->label(fn () => \App\Filament\Support\AutoLabel::for($c->getName())));
+        \Filament\Infolists\Components\Entry::configureUsing(fn (\Filament\Infolists\Components\Entry $c) => $c->label(fn () => \App\Filament\Support\AutoLabel::for($c->getName())));
+        \Filament\Tables\Filters\BaseFilter::configureUsing(fn (\Filament\Tables\Filters\BaseFilter $c) => $c->label(fn () => \App\Filament\Support\AutoLabel::for($c->getName())));
+        // Codes stored in the DB (card, sender, pending…) are shown translated.
+        \Filament\Tables\Columns\TextColumn::configureUsing(fn (\Filament\Tables\Columns\TextColumn $c) => $c->formatStateUsing(fn ($state) => \App\Filament\Support\AutoLabel::value($state)));
+        \Filament\Infolists\Components\TextEntry::configureUsing(fn (\Filament\Infolists\Components\TextEntry $c) => $c->formatStateUsing(fn ($state) => \App\Filament\Support\AutoLabel::value($state)));
+        \Filament\Forms\Components\TextInput::configureUsing(fn (\Filament\Forms\Components\TextInput $c) => $c->formatStateUsing(fn ($state, \Filament\Forms\Components\TextInput $component) => $component->isDisabled() ? \App\Filament\Support\AutoLabel::value($state) : $state));
+
         Table::configureUsing(function (Table $table): void {
             $table->actionsColumnLabel(fn (): string => __('admin.fields.actions'));
         });

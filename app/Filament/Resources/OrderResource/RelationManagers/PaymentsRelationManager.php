@@ -10,6 +10,11 @@ class PaymentsRelationManager extends RelationManager
 {
     protected static string $relationship = 'payments';
 
+    public static function getTitle(\Illuminate\Database\Eloquent\Model $ownerRecord, string $pageClass): string
+    {
+        return __('admin.nav.payments');
+    }
+
     public function table(Table $table): Table
     {
         return $table

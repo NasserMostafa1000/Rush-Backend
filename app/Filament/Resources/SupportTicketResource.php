@@ -67,10 +67,10 @@ class SupportTicketResource extends Resource
                 ->rushHelp('Full description written by the user.', 'الوصف الكامل الذي كتبه المستخدم.'),
             Forms\Components\Select::make('status')
                 ->options([
-                    SupportTicket::STATUS_OPEN => 'Open',
-                    SupportTicket::STATUS_IN_PROGRESS => 'In progress',
-                    SupportTicket::STATUS_RESOLVED => 'Resolved',
-                    SupportTicket::STATUS_CLOSED => 'Closed',
+                    SupportTicket::STATUS_OPEN => __('admin.values.open'),
+                    SupportTicket::STATUS_IN_PROGRESS => __('admin.values.in_progress'),
+                    SupportTicket::STATUS_RESOLVED => __('admin.values.resolved'),
+                    SupportTicket::STATUS_CLOSED => __('admin.values.closed'),
                 ])
                 ->required()
                 ->rushHelp(
@@ -117,10 +117,10 @@ class SupportTicketResource extends Resource
                 Tables\Filters\SelectFilter::make('status')
                     ->label(__('admin.fields.status'))
                     ->options([
-                        SupportTicket::STATUS_OPEN => 'Open',
-                        SupportTicket::STATUS_IN_PROGRESS => 'In progress',
-                        SupportTicket::STATUS_RESOLVED => 'Resolved',
-                        SupportTicket::STATUS_CLOSED => 'Closed',
+                        SupportTicket::STATUS_OPEN => __('admin.values.open'),
+                        SupportTicket::STATUS_IN_PROGRESS => __('admin.values.in_progress'),
+                        SupportTicket::STATUS_RESOLVED => __('admin.values.resolved'),
+                        SupportTicket::STATUS_CLOSED => __('admin.values.closed'),
                     ]),
                 Tables\Filters\SelectFilter::make('issue_type')
                     ->label(__('admin.fields.issue_type')),

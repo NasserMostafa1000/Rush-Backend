@@ -28,8 +28,8 @@ class DriverVehiclesRelationManager extends RelationManager
                 Forms\Components\Select::make('service_transportation_id')
                     ->label(__('admin.fields.vehicle_type'))
                     ->options([
-                        ServiceTransportation::CAR => 'Car',
-                        ServiceTransportation::MOTORCYCLE => 'Motorcycle',
+                        ServiceTransportation::CAR => __('admin.values.car'),
+                        ServiceTransportation::MOTORCYCLE => __('admin.values.motorcycle'),
                     ])
                     ->required()
                     ->rushHelp(
@@ -83,8 +83,8 @@ class DriverVehiclesRelationManager extends RelationManager
                 Tables\Filters\SelectFilter::make('service_transportation_id')
                     ->label(__('admin.fields.type'))
                     ->options([
-                        ServiceTransportation::CAR => 'Car',
-                        ServiceTransportation::MOTORCYCLE => 'Motorcycle',
+                        ServiceTransportation::CAR => __('admin.values.car'),
+                        ServiceTransportation::MOTORCYCLE => __('admin.values.motorcycle'),
                     ]),
                 Tables\Filters\TernaryFilter::make('is_current')->label(__('admin.fields.current')),
             ])

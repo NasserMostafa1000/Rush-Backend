@@ -74,14 +74,16 @@ class OrderResource extends Resource
                             ->rushHelp('Current lifecycle status of the order.', 'الحالة الحالية لدورة حياة الطلب.'),
                         Forms\Components\Select::make('payment_method')
                             ->options([
-                                'cash' => 'Cash',
-                                'card' => 'Card',
-                                'stripe' => 'Stripe',
+                                'cash' => __('admin.values.cash'),
+                                'card' => __('admin.values.card'),
+                                'stripe' => __('admin.values.stripe'),
                             ])
                             ->rushHelp('How the customer pays.', 'طريقة دفع العميل.'),
-                        Forms\Components\TextInput::make('payer')
+                        Forms\Components\Select::make('payer')
+                            ->options(['sender' => __('admin.values.sender'), 'receiver' => __('admin.values.receiver')])
                             ->rushHelp('Who pays: sender or receiver.', 'من يدفع: المرسل أو المستلم.'),
-                        Forms\Components\TextInput::make('pickup_timing')
+                        Forms\Components\Select::make('pickup_timing')
+                            ->options(['asap' => __('admin.values.asap'), 'scheduled' => __('admin.values.scheduled')])
                             ->rushHelp('asap or scheduled.', 'فوري (asap) أو مجدول (scheduled).'),
                         Forms\Components\DateTimePicker::make('scheduled_pickup_at')
                             ->rushHelp('Pickup time when scheduled.', 'وقت الاستلام إذا كان مجدولًا.'),
@@ -153,8 +155,8 @@ class OrderResource extends Resource
                             ->rushHelp('Cash the driver should collect (COD).', 'الكاش المطلوب تحصيله من السائق (COD).'),
                         Forms\Components\Select::make('cash_settlement_status')
                             ->options([
-                                'pending' => 'Pending',
-                                'settled' => 'Settled',
+                                'pending' => __('admin.values.pending'),
+                                'settled' => __('admin.values.settled'),
                                 'not_applicable' => 'N/A',
                             ])
                             ->rushHelp('Whether COD cash was settled with the platform.', 'هل تم تسوية كاش COD مع المنصة.'),
@@ -162,9 +164,9 @@ class OrderResource extends Resource
                             ->rushHelp('When COD was marked settled.', 'متى تم تعليم تسوية الكاش.'),
                         Forms\Components\Select::make('refund_status')
                             ->options([
-                                'none' => 'None',
-                                'pending' => 'Pending',
-                                'refunded' => 'Refunded',
+                                'none' => __('admin.values.none'),
+                                'pending' => __('admin.values.pending'),
+                                'refunded' => __('admin.values.refunded'),
                             ])
                             ->rushHelp('Card refund status if cancelled.', 'حالة استرداد البطاقة عند الإلغاء.'),
                         Forms\Components\TextInput::make('distance_km')
@@ -175,7 +177,8 @@ class OrderResource extends Resource
                             ->rushHelp('Current driver offer search radius in meters.', 'نصف قطر البحث الحالي عن السائقين بالأمتار.'),
                         Forms\Components\DateTimePicker::make('dropoff_wait_started_at')
                             ->rushHelp('When the driver arrived at dropoff (wait-to-cancel clock).', 'متى وصل السائق للتسليم (بداية انتظار الإلغاء).'),
-                        Forms\Components\TextInput::make('cancelled_by')
+                        Forms\Components\Select::make('cancelled_by')
+                            ->options(['customer' => __('admin.values.customer'), 'driver' => __('admin.values.driver'), 'system' => __('admin.values.system'), 'admin' => __('admin.values.admin')])
                             ->rushHelp('Who cancelled: customer, driver, or system.', 'من ألغى: عميل أو سائق أو النظام.'),
                         Forms\Components\TextInput::make('rating')
                             ->numeric()
@@ -232,9 +235,9 @@ class OrderResource extends Resource
                 Tables\Filters\SelectFilter::make('payment_method')
                     ->label(__('admin.fields.payment_method'))
                     ->options([
-                        'cash' => 'Cash',
-                        'card' => 'Card',
-                        'stripe' => 'Stripe',
+                        'cash' => __('admin.values.cash'),
+                        'card' => __('admin.values.card'),
+                        'stripe' => __('admin.values.stripe'),
                     ]),
                 Tables\Filters\SelectFilter::make('service_id')
                     ->label(__('admin.fields.service'))
@@ -242,8 +245,8 @@ class OrderResource extends Resource
                 Tables\Filters\SelectFilter::make('cash_settlement_status')
                     ->label(__('admin.fields.cash_settlement_status'))
                     ->options([
-                        'pending' => 'Pending',
-                        'settled' => 'Settled',
+                        'pending' => __('admin.values.pending'),
+                        'settled' => __('admin.values.settled'),
                         'not_applicable' => 'N/A',
                     ]),
                 Tables\Filters\Filter::make('has_driver')

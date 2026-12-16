@@ -50,11 +50,11 @@ class TransportationResource extends Resource
                 ->required()
                 ->maxLength(64),
             Forms\Components\TextInput::make('surcharge_price')
-                ->label('Surcharge (AED)')
+                ->label(__('admin.fields.surcharge_price'))
                 ->numeric()
                 ->required()
                 ->minValue(0)
-                ->helperText('Added to the delivery fee when this vehicle is selected (Flutter).'),
+                ->helperText(fn () => app()->getLocale() === 'ar' ? 'تُضاف إلى رسوم التوصيل عند اختيار هذه المركبة.' : 'Added to the delivery fee when this vehicle is selected.'),
         ])->columns(2);
     }
 

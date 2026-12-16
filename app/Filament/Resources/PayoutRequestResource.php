@@ -56,10 +56,10 @@ class PayoutRequestResource extends Resource
                 ->rushHelp('Preferred payout method (bank / ziina / …).', 'طريقة السحب المفضّلة (بنك / زيينة / …).'),
             Forms\Components\Select::make('status')
                 ->options([
-                    DriverPayoutRequest::STATUS_PENDING => 'Pending',
-                    DriverPayoutRequest::STATUS_APPROVED => 'Approved',
-                    DriverPayoutRequest::STATUS_REJECTED => 'Rejected',
-                    DriverPayoutRequest::STATUS_PAID => 'Paid',
+                    DriverPayoutRequest::STATUS_PENDING => __('admin.values.pending'),
+                    DriverPayoutRequest::STATUS_APPROVED => __('admin.values.approved'),
+                    DriverPayoutRequest::STATUS_REJECTED => __('admin.values.rejected'),
+                    DriverPayoutRequest::STATUS_PAID => __('admin.values.paid'),
                 ])
                 ->required()
                 ->rushHelp(
@@ -100,10 +100,10 @@ class PayoutRequestResource extends Resource
                 Tables\Filters\SelectFilter::make('status')
                     ->label(__('admin.fields.status'))
                     ->options([
-                        DriverPayoutRequest::STATUS_PENDING => 'Pending',
-                        DriverPayoutRequest::STATUS_APPROVED => 'Approved',
-                        DriverPayoutRequest::STATUS_REJECTED => 'Rejected',
-                        DriverPayoutRequest::STATUS_PAID => 'Paid',
+                        DriverPayoutRequest::STATUS_PENDING => __('admin.values.pending'),
+                        DriverPayoutRequest::STATUS_APPROVED => __('admin.values.approved'),
+                        DriverPayoutRequest::STATUS_REJECTED => __('admin.values.rejected'),
+                        DriverPayoutRequest::STATUS_PAID => __('admin.values.paid'),
                     ]),
             ])
             ->actions([

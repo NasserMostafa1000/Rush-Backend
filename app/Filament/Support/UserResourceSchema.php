@@ -97,9 +97,9 @@ final class UserResourceSchema
                 Forms\Components\Select::make('os_provider_id')
                     ->label(__('admin.fields.auth_provider'))
                     ->options([
-                        OsProvider::GOOGLE => 'Google',
-                        OsProvider::APPLE => 'Apple',
-                        OsProvider::PHONE => 'Phone',
+                        OsProvider::GOOGLE => __('admin.values.google'),
+                        OsProvider::APPLE => __('admin.values.apple'),
+                        OsProvider::PHONE => __('admin.values.phone'),
                     ])
                     ->required()
                     ->validationAttribute(__('admin.fields.auth_provider'))
@@ -255,9 +255,9 @@ final class UserResourceSchema
         $filters[] = Tables\Filters\SelectFilter::make('os_provider_id')
             ->label(__('admin.fields.auth_provider'))
             ->options([
-                OsProvider::GOOGLE => 'Google',
-                OsProvider::APPLE => 'Apple',
-                OsProvider::PHONE => 'Phone',
+                OsProvider::GOOGLE => __('admin.values.google'),
+                OsProvider::APPLE => __('admin.values.apple'),
+                OsProvider::PHONE => __('admin.values.phone'),
             ]);
 
         $filters[] = Tables\Filters\SelectFilter::make('preferred_language')

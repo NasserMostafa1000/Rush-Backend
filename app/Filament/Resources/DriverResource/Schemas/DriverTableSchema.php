@@ -106,8 +106,8 @@ final class DriverTableSchema
                 Tables\Filters\SelectFilter::make('vehicle_type')
                     ->label(__('admin.fields.vehicle_type'))
                     ->options([
-                        ServiceTransportation::CAR => 'Car',
-                        ServiceTransportation::MOTORCYCLE => 'Motorcycle',
+                        ServiceTransportation::CAR => __('admin.values.car'),
+                        ServiceTransportation::MOTORCYCLE => __('admin.values.motorcycle'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         if (blank($data['value'] ?? null)) {
@@ -122,9 +122,9 @@ final class DriverTableSchema
                 Tables\Filters\SelectFilter::make('os_provider_id')
                     ->label(__('admin.fields.auth_provider'))
                     ->options([
-                        OsProvider::GOOGLE => 'Google',
-                        OsProvider::APPLE => 'Apple',
-                        OsProvider::PHONE => 'Phone',
+                        OsProvider::GOOGLE => __('admin.values.google'),
+                        OsProvider::APPLE => __('admin.values.apple'),
+                        OsProvider::PHONE => __('admin.values.phone'),
                     ]),
                 Tables\Filters\Filter::make('has_vehicle')
                     ->query(fn (Builder $query): Builder => $query->whereHas('driverVehicles')),
