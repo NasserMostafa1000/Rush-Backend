@@ -90,6 +90,11 @@ class DriverOnboardingTest extends TestCase
             ->assertOk()
             ->assertJsonFragment(['id' => ServiceTransportation::MOTORCYCLE, 'code' => 'motorcycle']);
 
+        $this->patchJson('/api/v1/driver/profile', ['national_id_number' => '123456789'])
+            ->assertStatus(422)->assertJsonValidationErrors('national_id_number');
+        $this->patchJson('/api/v1/driver/profile', ['iban' => 'AE070331234567890123457'])
+            ->assertStatus(422)->assertJsonValidationErrors('iban');
+
         $this->patchJson('/api/v1/driver/profile', [
             'national_id_number' => '784-1990-1234567-1',
             'emergency_contact_name' => 'Sara',

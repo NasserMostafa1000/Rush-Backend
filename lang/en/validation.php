@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'emirates_id' => 'Enter a valid Emirates ID: 15 digits starting with 784.',
+    'iban' => 'Enter a valid IBAN (UAE: AE followed by 21 digits).',
 
     /*
     |--------------------------------------------------------------------------

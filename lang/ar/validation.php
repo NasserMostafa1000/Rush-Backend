@@ -1,6 +1,8 @@
 <?php
 
 return array (
+  'emirates_id' => 'أدخل رقم هوية إماراتية صحيح: 15 رقمًا يبدأ بـ 784.',
+  'iban' => 'أدخل رقم آيبان صحيح (الإمارات: AE ثم 21 رقمًا).',
   'accepted' => 'يجب قبول :attribute.',
   'accepted_if' => 'يجب قبول :attribute في حالة :other يساوي :value.',
   'active_url' => 'حقل :attribute لا يُمثّل رابطًا صحيحًا.',

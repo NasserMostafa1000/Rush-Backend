@@ -39,6 +39,8 @@ class DriverController extends Controller
             'ziina_payment_link' => ['nullable', 'string', 'max:255'],
         ]);
 
+        $data = $this->checkIdentityFormats($data);
+
         return response()->json(
             $this->drivers->updateIdentity($request->user(), $data)
         );
@@ -91,5 +93,33 @@ class DriverController extends Controller
         return response()->json(
             $this->drivers->submitForReview($request->user())
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function checkIdentityFormats(array $data): array
+    {
+        $errors = [];
+        if (filled($data['national_id_number'] ?? null)) {
+            if (! \App\Business\Support\IdentityFormats::isEmiratesId($data['national_id_number'])) {
+                $errors['national_id_number'] = __('validation.emirates_id');
+            } else {
+                $data['national_id_number'] = \App\Business\Support\IdentityFormats::formatEmiratesId($data['national_id_number']);
+            }
+        }
+        if (filled($data['iban'] ?? null)) {
+            if (! \App\Business\Support\IdentityFormats::isIban($data['iban'])) {
+                $errors['iban'] = __('validation.iban');
+            } else {
+                $data['iban'] = \App\Business\Support\IdentityFormats::compactIban($data['iban']);
+            }
+        }
+        if ($errors !== []) {
+            throw \Illuminate\Validation\ValidationException::withMessages($errors);
+        }
+
+        return $data;
     }
 }
