@@ -1,0 +1,142 @@
+<?php
+
+namespace Tests\Feature\Auth;
+
+use App\Business\Services\AccountService;
+use App\Data\Models\AccountRecoveryRequest;
+use App\Data\Models\DriverProfile;
+use App\Data\Models\DriverWallet;
+use App\Data\Models\User;
+use App\Data\Models\UserRole;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class AccountDeletionRecoveryTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function register(string $phone, string $type = 'personal'): array
+    {
+        return $this->postJson('/api/v1/auth/register', [
+            'login_provider_name' => 'phone',
+            'phone' => $phone,
+            'user_type' => $type,
+            'name' => 'Test',
+        ])->assertCreated()->json();
+    }
+
+    public function test_delete_is_soft_frees_the_phone_and_login_no_longer_finds_it(): void
+    {
+        $reg = $this->register('971501110001');
+        $token = $reg['token'];
+
+        $this->withToken($token)->getJson('/api/v1/auth/account/deletion-summary')
+            ->assertOk()->assertJsonPath('summary.can_delete', true);
+
+        $this->withToken($token)->postJson('/api/v1/auth/account/delete', ['confirm' => true, 'reason' => 'test'])
+            ->assertOk();
+
+        $user = User::withTrashed()->where('deleted_identity->phone', '971501110001')->first();
+        $this->assertNotNull($user, 'row kept (soft delete)');
+        $this->assertNotNull($user->deleted_at);
+        $this->assertNull($user->phone);
+        $this->assertSame(0, $user->tokens()->count());
+
+        // Old token is dead, login does not return the deleted account.
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/v1/auth/me')->assertUnauthorized();
+        $this->postJson('/api/v1/auth/login', ['login_provider_name' => 'phone', 'phone' => '971501110001'])
+            ->assertNotFound();
+
+        // The number can sign up again as a brand-new account.
+        $again = $this->register('971501110001');
+        $this->assertNotSame($user->public_id, $again['user']['id'] ?? null);
+    }
+
+    public function test_delete_requires_explicit_confirmation(): void
+    {
+        $reg = $this->register('971501110002');
+        $this->withToken($reg['token'])->postJson('/api/v1/auth/account/delete', [])->assertStatus(422);
+        $this->assertNull(User::query()->where('phone', '971501110002')->first()->deleted_at);
+    }
+
+    public function test_driver_with_wallet_debt_cannot_delete(): void
+    {
+        $reg = $this->register('971501110003', 'driver');
+        $user = User::query()->where('phone', '971501110003')->first();
+        DriverWallet::query()->create(['user_id' => $user->id, 'balance' => -12, 'pending_payout' => 0]);
+
+        $this->withToken($reg['token'])->postJson('/api/v1/auth/account/delete', ['confirm' => true])
+            ->assertStatus(409)->assertJsonPath('code', 'account_delete_blocked');
+        $this->assertNull($user->fresh()->deleted_at);
+    }
+
+    public function test_identity_recovery_then_admin_approval_moves_the_account(): void
+    {
+        Storage::fake(config('filesystems.default'));
+        Mail::fake();
+        $this->register('971501110004', 'driver');
+        $driver = User::query()->where('phone', '971501110004')->first();
+
+        $this->postJson('/api/v1/auth/recovery/options', ['old_phone' => '0501110004'])
+            ->assertOk()->assertJsonPath('options.identity', true);
+
+        $this->post('/api/v1/auth/recovery', [
+            'old_phone' => '0501110004',
+            'new_phone' => '0501119999',
+            'method' => 'identity',
+            'emirates_id' => '784199012345671',
+            'contact_email' => 'driver@example.com',
+            'id_front' => UploadedFile::fake()->image('id.jpg'),
+            'selfie' => UploadedFile::fake()->image('selfie.jpg'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $req = AccountRecoveryRequest::query()->firstOrFail();
+        $this->assertSame('pending', $req->status);
+        $this->assertSame('971501119999', $req->new_phone);
+
+        $admin = User::factory()->create(['user_role_id' => UserRole::ADMIN]);
+        app(AccountService::class)->approveRecovery($req, $admin, 'ok');
+
+        $this->assertSame('971501119999', $driver->fresh()->phone);
+        $this->assertSame('approved', $req->fresh()->status);
+        $this->postJson('/api/v1/auth/login', ['login_provider_name' => 'phone', 'phone' => '971501119999'])->assertOk();
+    }
+
+    public function test_recovery_rejects_a_number_already_in_use(): void
+    {
+        $this->register('971501110005', 'driver');
+        $this->register('971501110006');
+        DriverProfile::query()->where('user_id', User::query()->where('phone', '971501110005')->value('id'))
+            ->update(['emergency_contact_phone' => '971501117777']);
+
+        $this->post('/api/v1/auth/recovery', [
+            'old_phone' => '971501110005',
+            'new_phone' => '971501110006',
+            'method' => 'emergency_phone',
+            'emergency_token' => '123456',
+        ], ['Accept' => 'application/json'])->assertStatus(409)->assertJsonPath('code', 'recovery_phone_taken');
+    }
+
+    public function test_dashboard_lists_and_rejects_a_recovery_request(): void
+    {
+        Mail::fake();
+        $this->register('971501110007', 'driver');
+        $driver = User::query()->where('phone', '971501110007')->first();
+        $req = AccountRecoveryRequest::query()->create([
+            'user_id' => $driver->id, 'method' => 'identity', 'old_phone' => '971501110007',
+            'new_phone' => '971501118888', 'contact_email' => 'd@example.com', 'status' => 'pending',
+        ]);
+        $admin = User::factory()->create(['user_role_id' => UserRole::ADMIN]);
+        $this->actingAs($admin, 'web')->withSession(['admin_locale' => 'ar'])
+            ->get('/admin/account-recoveries')->assertOk()->assertSee('971501118888');
+        \Livewire\Livewire::test(\App\Filament\Resources\AccountRecoveryResource\Pages\ManageAccountRecoveries::class)
+            ->callTableAction('view', $req)->assertHasNoTableActionErrors()
+            ->callTableAction('reject', $req, data: ['note' => 'ID not clear'])->assertHasNoTableActionErrors();
+        $this->assertSame('rejected', $req->fresh()->status);
+        $this->assertSame('971501110007', $driver->fresh()->phone);
+    }
+}

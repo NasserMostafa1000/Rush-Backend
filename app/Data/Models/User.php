@@ -10,13 +10,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable implements FilamentUser
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
     protected static function booted(): void
     {
@@ -100,6 +101,7 @@ class User extends Authenticatable implements FilamentUser
             'user_role_id' => 'integer',
             'os_provider_id' => 'integer',
             'loyalty_points' => 'integer',
+            'deleted_identity' => 'array',
             'push_notifications_enabled' => 'boolean',
             'terms_accepted_at' => 'datetime',
             'invite_reward_granted' => 'boolean',

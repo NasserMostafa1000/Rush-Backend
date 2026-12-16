@@ -8,6 +8,7 @@ use App\Presentation\Http\Controllers\Api\Admin\DriverEarningsController;
 use App\Presentation\Http\Controllers\Api\Admin\DriverVerificationController;
 use App\Presentation\Http\Controllers\Api\Admin\PayoutController;
 use App\Presentation\Http\Controllers\Api\Admin\PromoCodeController;
+use App\Presentation\Http\Controllers\Api\Auth\AccountController;
 use App\Presentation\Http\Controllers\Api\Auth\AuthController;
 use App\Presentation\Http\Controllers\Api\Auth\DeviceTokenController;
 use App\Presentation\Http\Controllers\Api\Catalog\CatalogController;
@@ -48,9 +49,14 @@ Route::prefix('v1')->group(function () {
         Route::post('/register', [AuthController::class, 'register']);
         Route::post('/login', [AuthController::class, 'login']);
         Route::post('/phone/check', [AuthController::class, 'checkPhone']);
+        Route::post('/recovery/options', [AccountController::class, 'recoveryOptions'])->middleware('throttle:10,1');
+        Route::post('/recovery/email-code', [AccountController::class, 'recoveryEmailCode'])->middleware('throttle:5,1');
+        Route::post('/recovery', [AccountController::class, 'submitRecovery'])->middleware('throttle:5,1');
 
         Route::middleware('auth:sanctum')->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
+            Route::get('/account/deletion-summary', [AccountController::class, 'deletionSummary']);
+            Route::post('/account/delete', [AccountController::class, 'destroy'])->middleware('throttle:5,1');
             Route::post('/broadcasting/auth', function (Request $request) {
                 return Broadcast::auth($request);
             });
