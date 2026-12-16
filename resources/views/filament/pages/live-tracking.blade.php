@@ -36,15 +36,24 @@
             'pick_driver' => __('admin.live.pick_driver'),
             'updated' => __('admin.live.updated'),
             'drivers' => __('admin.live.drivers'),
+            'fullscreen' => __('admin.live.fullscreen'),
         ];
     @endphp
 
-    <div x-data="liveTracking(@js($t))" x-init="init()" class="grid gap-4 lg:grid-cols-3">
-        <div class="lg:col-span-2 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700">
-            <div wire:ignore x-ref="map" style="height: 70vh; min-height: 420px;"></div>
+    <div x-data="liveTracking(@js($t))" x-ref="wrap" class="relative rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"
+         :style="full ? 'height:100vh' : 'height:calc(100vh - 11rem); min-height:520px'">
+        <div wire:ignore x-ref="map" class="absolute inset-0 z-0"></div>
+
+        <button type="button" @click="toggleFull()" class="absolute top-3 end-3 z-[500] rounded-lg bg-white dark:bg-gray-800 shadow px-3 py-2 text-sm font-medium"
+                x-text="full ? '✕' : '⛶'" :title="t.fullscreen"></button>
+
+        <div class="absolute top-3 start-14 z-[500] rounded-lg bg-white/95 dark:bg-gray-800/95 shadow px-3 py-1.5 text-xs flex gap-3">
+            <span x-text="'🚗 ' + drivers.filter(d => d.vehicle === 'car').length"></span>
+            <span x-text="'🏍️ ' + drivers.filter(d => d.vehicle !== 'car').length"></span>
+            <span class="text-gray-500" x-text="t.updated + ' ' + at"></span>
         </div>
 
-        <div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4 overflow-y-auto" style="max-height: 70vh;">
+        <div class="absolute top-14 bottom-3 end-3 z-[500] w-80 max-w-[85%] rounded-xl bg-white/95 dark:bg-gray-900/95 shadow-lg p-4 overflow-y-auto">
             <div class="flex items-center justify-between text-xs text-gray-500 mb-3">
                 <span x-text="t.drivers + ': ' + drivers.length"></span>
                 <span x-text="t.updated + ' ' + at"></span>
@@ -65,7 +74,7 @@
 
             <template x-if="selected">
                 <div class="space-y-3 text-sm">
-                    <button type="button" class="text-xs text-primary-600" @click="selectedId = null">←</button>
+                    <button type="button" class="text-xs text-primary-600" @click="unselect()">←</button>
                     <div>
                         <div class="text-lg font-bold" x-text="selected.name"></div>
                         <div :class="selected.online ? 'text-success-600' : 'text-gray-500'" x-text="(selected.online ? t.online : t.offline) + (selected.last_seen ? ' · ' + t.last_seen + ' ' + selected.last_seen : '')"></div>
@@ -121,32 +130,59 @@
 
     <script>
         function liveTracking(t) {
+            // Map + markers live outside Alpine's reactivity (Leaflet objects must not be proxied).
+            let map = null, markers = {}, lines = {}, stops = null, road = null, timer = null;
+            const UAE = [[22.4, 51.4], [26.3, 56.6]];
             return {
-                t, drivers: [], at: '', selectedId: null, msgTitle: '', msgBody: '',
-                map: null, layers: {},
+                t, drivers: [], at: '', selectedId: null, msgTitle: '', msgBody: '', full: false,
                 get selected() { return this.drivers.find(d => d.id === this.selectedId) || null; },
                 init() {
                     const boot = () => {
                         if (!window.L) { return setTimeout(boot, 200); }
-                        this.map = L.map(this.$refs.map).setView([25.2048, 55.2708], 11);
+                        if (this.$refs.map._leaflet_id) { return; }
+                        map = L.map(this.$refs.map, { maxBounds: UAE, maxBoundsViscosity: 1, minZoom: 7, zoomControl: true })
+                            .fitBounds([[24.2, 54.2], [25.6, 56.4]]);
                         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                             maxZoom: 19, attribution: '&copy; OpenStreetMap',
-                        }).addTo(this.map);
-                        this.refresh(true);
-                        setInterval(() => this.refresh(false), 15000);
+                        }).addTo(map);
+                        stops = L.layerGroup().addTo(map);
+                        this.refresh();
+                        timer = setInterval(() => this.refresh(), 5000);
                     };
                     boot();
+                    document.addEventListener('fullscreenchange', () => {
+                        this.full = !!document.fullscreenElement;
+                        setTimeout(() => map && map.invalidateSize(), 150);
+                    });
+                    document.addEventListener('livewire:navigating', () => clearInterval(timer), { once: true });
                 },
-                async refresh(fit) {
+                destroy() { clearInterval(timer); },
+                toggleFull() {
+                    if (document.fullscreenElement) { document.exitFullscreen(); }
+                    else { this.$refs.wrap.requestFullscreen(); }
+                },
+                async refresh() {
                     const data = await this.$wire.snapshot();
                     this.drivers = data.drivers; this.at = data.at;
-                    this.draw(fit);
+                    this.draw();
                 },
-                select(id) {
+                async select(id) {
                     this.selectedId = id;
                     const d = this.selected;
-                    if (d) { this.map.setView([d.lat, d.lng], 14); }
-                    this.draw(false);
+                    if (d) { map.setView([d.lat, d.lng], Math.max(map.getZoom(), 14)); }
+                    this.draw();
+                    if (road) { map.removeLayer(road); road = null; }
+                    const r = await this.$wire.roadFor(id);
+                    if (r && this.selectedId === id) {
+                        const path = r.polyline ? this.decode(r.polyline) : r.points;
+                        road = L.polyline(path, { color: '#245501', weight: 6, opacity: .95 }).addTo(map);
+                        if (d) { d.route = r; }
+                    }
+                },
+                unselect() {
+                    this.selectedId = null;
+                    if (road) { map.removeLayer(road); road = null; }
+                    this.draw();
                 },
                 decode(str) {
                     let i = 0, lat = 0, lng = 0, out = [];
@@ -161,39 +197,78 @@
                     }
                     return out;
                 },
-                draw(fit) {
-                    Object.values(this.layers).forEach(l => this.map.removeLayer(l));
-                    this.layers = {};
-                    const bounds = [];
+                icon(d, sel) {
+                    const car = d.vehicle === 'car';
+                    const size = sel ? 40 : 32;
+                    return L.divIcon({
+                        className: '',
+                        html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${car ? '#1d4ed8' : '#245501'};border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:${sel ? 20 : 16}px;opacity:${d.online || d.orders.length ? 1 : .55}">${car ? '🚗' : '🏍️'}</div>`,
+                        iconSize: [size, size], iconAnchor: [size / 2, size / 2],
+                    });
+                },
+                glide(m, to) {
+                    const from = m.getLatLng();
+                    if (from.distanceTo(to) < 1 || from.distanceTo(to) > 3000) { m.setLatLng(to); return; }
+                    const t0 = performance.now(), dur = 4500;
+                    const step = (now) => {
+                        const k = Math.min(1, (now - t0) / dur);
+                        m.setLatLng([from.lat + (to[0] - from.lat) * k, from.lng + (to[1] - from.lng) * k]);
+                        if (k < 1) requestAnimationFrame(step);
+                    };
+                    requestAnimationFrame(step);
+                },
+                draw() {
+                    const seen = new Set();
                     for (const d of this.drivers) {
-                        const group = L.layerGroup();
+                        seen.add(d.id);
                         const sel = d.id === this.selectedId;
-                        const icon = L.divIcon({
-                            className: '',
-                            html: `<div style="font-size:${sel ? 30 : 24}px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4));opacity:${d.online || d.orders.length ? 1 : .5}">${d.vehicle === 'car' ? '🚗' : '🏍️'}</div>`,
-                            iconSize: [30, 30], iconAnchor: [15, 15],
-                        });
-                        L.marker([d.lat, d.lng], { icon }).on('click', () => this.select(d.id))
-                            .bindTooltip(d.name, { direction: 'top' }).addTo(group);
-                        bounds.push([d.lat, d.lng]);
-                        if (d.route) {
-                            const path = d.route.polyline ? this.decode(d.route.polyline) : d.route.points;
-                            L.polyline(path, { color: sel ? '#245501' : '#65A30D', weight: sel ? 6 : 4, opacity: sel ? .95 : .7, dashArray: d.route.polyline ? null : '6 8' }).addTo(group);
+                        const key = d.vehicle + (sel ? ':s' : '') + (d.online || d.orders.length ? ':on' : ':off');
+                        let m = markers[d.id];
+                        if (!m) {
+                            m = L.marker([d.lat, d.lng], { icon: this.icon(d, sel) })
+                                .on('click', () => this.select(d.id))
+                                .bindTooltip(d.name, { direction: 'top', offset: [0, -14] })
+                                .addTo(map);
+                            m._k = key; markers[d.id] = m;
+                        } else {
+                            if (m._k !== key) { m.setIcon(this.icon(d, sel)); m._k = key; }
+                            this.glide(m, [d.lat, d.lng]);
                         }
-                        d.orders.forEach(o => o.stops.forEach(s => {
+                        m.setZIndexOffset(sel ? 1000 : 0);
+                        // Thin straight guide to the next stop for everyone; the selected one gets the real road.
+                        const next = this.nextStop(d);
+                        if (next && !sel) {
+                            if (!lines[d.id]) { lines[d.id] = L.polyline([[d.lat, d.lng], next], { color: '#65A30D', weight: 2, opacity: .55, dashArray: '4 6', interactive: false }).addTo(map); }
+                            else { lines[d.id].setLatLngs([[d.lat, d.lng], next]); }
+                        } else if (lines[d.id]) { map.removeLayer(lines[d.id]); delete lines[d.id]; }
+                    }
+                    for (const id of Object.keys(markers)) {
+                        if (!seen.has(+id)) { map.removeLayer(markers[id]); delete markers[id]; if (lines[id]) { map.removeLayer(lines[id]); delete lines[id]; } }
+                    }
+                    // Pickup / drop-off pins only for the selected driver, to keep the map readable.
+                    stops.clearLayers();
+                    const s = this.selected;
+                    if (s) {
+                        s.orders.forEach(o => o.stops.forEach(st => {
                             if (!o.picked_up) {
-                                L.circleMarker([s.pickup_lat, s.pickup_lng], { radius: 6, color: '#245501', fillColor: '#fff', fillOpacity: 1, weight: 3, opacity: o.current ? 1 : .4 })
-                                    .bindTooltip(this.t.pickup + ' · ' + o.id).on('click', () => this.select(d.id)).addTo(group);
+                                L.circleMarker([st.pickup_lat, st.pickup_lng], { radius: 7, color: '#245501', fillColor: '#fff', fillOpacity: 1, weight: 3, opacity: o.current ? 1 : .45 })
+                                    .bindTooltip(this.t.pickup + ' · ' + o.id).addTo(stops);
                             }
-                            if (!s.delivered) {
-                                L.circleMarker([s.dropoff_lat, s.dropoff_lng], { radius: 6, color: '#fff', fillColor: '#84CC16', fillOpacity: 1, weight: 2, opacity: o.current ? 1 : .4 })
-                                    .bindTooltip(this.t.dropoff + ' · ' + o.id).on('click', () => this.select(d.id)).addTo(group);
+                            if (!st.delivered) {
+                                L.circleMarker([st.dropoff_lat, st.dropoff_lng], { radius: 7, color: '#fff', fillColor: '#84CC16', fillOpacity: 1, weight: 2, opacity: o.current ? 1 : .45 })
+                                    .bindTooltip(this.t.dropoff + ' · ' + o.id).addTo(stops);
                             }
                         }));
-                        group.addTo(this.map);
-                        this.layers[d.id] = group;
                     }
-                    if (fit && bounds.length) { this.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 }); }
+                },
+                nextStop(d) {
+                    const o = d.orders[0];
+                    if (!o) return null;
+                    for (const st of o.stops) {
+                        if (!o.picked_up) return [st.pickup_lat, st.pickup_lng];
+                        if (!st.delivered) return [st.dropoff_lat, st.dropoff_lng];
+                    }
+                    return null;
                 },
             };
         }

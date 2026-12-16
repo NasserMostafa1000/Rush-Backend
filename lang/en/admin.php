@@ -488,6 +488,7 @@ return [
   'km_left' => 'Distance left',
   'pick_driver' => 'Choose a driver on the map or from the list.',
   'updated' => 'Updated',
+  'fullscreen' => 'Full screen',
   'drivers' => 'Drivers',
   'notify_sent' => 'Notification sent',
   'notify_missing' => 'Write a title and a message',

@@ -42,7 +42,10 @@ class LiveTracking extends Page
         return __('admin.live.title');
     }
 
-    /** Called by the map every few seconds. */
+    /**
+     * Called by the map every few seconds. Two queries in total, whatever the
+     * number of drivers, and no Google calls (roads are asked for on select).
+     */
     public function snapshot(): array
     {
         $profiles = DriverProfile::query()
@@ -58,17 +61,44 @@ class LiveTracking extends Page
             })
             ->get();
 
+        $ids = $profiles->pluck('user_id')->all();
+        $vehicles = DriverVehicle::query()->with('transportation')
+            ->whereIn('user_id', $ids)->where('is_current', true)->get()->keyBy('user_id');
+        $orders = Order::query()
+            ->with(['user', 'details' => fn ($q) => $q->orderBy('position')])
+            ->whereIn('driver_id', $ids)
+            ->whereIn('status_id', [OrderStatus::DRIVER_ASSIGNED, OrderStatus::PICKED_UP])
+            ->orderByRaw('coalesce(queue_position, 0)')
+            ->orderBy('ordered_at')
+            ->get()
+            ->groupBy('driver_id');
+
         $drivers = [];
         foreach ($profiles as $p) {
             if (! $p->user instanceof User) {
                 continue;
             }
-            $drivers[] = $this->presentDriver($p->user, $p);
+            $drivers[] = $this->presentDriver($p->user, $p, $vehicles->get($p->user_id), $orders->get($p->user_id, collect()));
         }
 
         return ['drivers' => $drivers, 'at' => now('Asia/Dubai')->format('H:i:s')];
     }
 
+    /** Road for one driver's current trip — only when the admin selects them. */
+    public function roadFor(int $userId): ?array
+    {
+        $p = DriverProfile::query()->where('user_id', $userId)->first();
+        $order = DriverQueue::active($userId)->first();
+        if (! $p || ! $order || $p->last_latitude === null) {
+            return null;
+        }
+        $vehicle = DriverVehicle::query()->with('transportation')
+            ->where('user_id', $userId)->where('is_current', true)->first();
+        $order->load(['details' => fn ($q) => $q->orderBy('position')]);
+
+        return $this->routeFor($order, (float) $p->last_latitude, (float) $p->last_longitude,
+            ($vehicle?->transportation?->code ?? 'motorcycle') === 'motorcycle', true);
+    }
     public function notifyDriver(int $userId, string $title, string $body): void
     {
         $title = trim($title);
@@ -90,23 +120,18 @@ class LiveTracking extends Page
         Notification::make()->title(__('admin.live.notify_sent'))->success()->send();
     }
 
-    private function presentDriver(User $user, DriverProfile $p): array
+    private function presentDriver(User $user, DriverProfile $p, ?DriverVehicle $vehicle, $orders): array
     {
         $lat = (float) $p->last_latitude;
         $lng = (float) $p->last_longitude;
-        $vehicle = DriverVehicle::query()->with('transportation')
-            ->where('user_id', $user->id)->where('is_current', true)->first();
         $type = $vehicle?->transportation?->code ?? 'motorcycle';
-
-        $orders = DriverQueue::active((int) $user->id)
-            ->load(['user', 'details' => fn ($q) => $q->orderBy('position')]);
 
         $presented = [];
         $route = null;
         foreach ($orders->values() as $i => $order) {
             $presented[] = $this->presentOrder($order, $i === 0);
             if ($i === 0) {
-                $route = $this->routeFor($order, $lat, $lng, $type === 'motorcycle');
+                $route = $this->routeFor($order, $lat, $lng, $type === 'motorcycle', false);
             }
         }
 
@@ -170,7 +195,7 @@ class LiveTracking extends Page
     }
 
     /** Road from the driver to the stops still ahead (encoded polyline). */
-    private function routeFor(Order $order, float $lat, float $lng, bool $twoWheeler): ?array
+    private function routeFor(Order $order, float $lat, float $lng, bool $twoWheeler, bool $askRoad): ?array
     {
         // ~100 m rounding keeps the routes cache useful while drivers move.
         $points = [[round($lat, 3), round($lng, 3)]];
@@ -188,6 +213,13 @@ class LiveTracking extends Page
         $points = array_values(array_unique($points, SORT_REGULAR));
         if (count($points) < 2) {
             return null;
+        }
+
+        if (! $askRoad) {
+            $cached = \Illuminate\Support\Facades\Cache::get('live:route:'.$order->id);
+
+            return ['polyline' => $cached['road']['polyline'] ?? null, 'points' => $points,
+                'km' => isset($cached['road']['meters']) ? round($cached['road']['meters'] / 1000, 1) : null];
         }
 
         // Re-ask Google at most every 2 minutes per order, or after the driver
