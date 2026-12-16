@@ -62,7 +62,7 @@ final class CustomerServiceTools extends ToolGroup
         return [
             self::tool(
                 'quote_delivery_price',
-                'App customer only: estimates a Send/Receive delivery price in AED between two points: road distance, price per km, minimum order fee, vehicle surcharge, app commission and total.',
+                'App customer only: estimates a Send/Receive delivery price in AED between two points: road distance, price per km, minimum order fee, Rush In Minutes fee, app commission and total.',
                 [
                     'pickup_latitude' => $num('Pickup latitude'), 'pickup_longitude' => $num('Pickup longitude'),
                     'dropoff_latitude' => $num('Drop-off latitude'), 'dropoff_longitude' => $num('Drop-off longitude'),
@@ -199,13 +199,12 @@ final class CustomerServiceTools extends ToolGroup
         $km = round($route['meters'] / 1000, 2);
         $rush = ($a['speed'] ?? 'standard') === 'rush';
         $service = Service::query()->find(Service::SEND_A_PACKAGE);
-        $perKm = (float) ($service?->standard_price ?? 0);
-        $rushFee = $rush ? TripRules::rushFee() : 0.0;
         $vehicle = ServiceTransportation::query()->where('code', strtolower((string) ($a['vehicle'] ?? 'motorcycle')))->first();
+        $perKm = TripRules::kmRate($service, $vehicle?->code ?? 'motorcycle');
+        $rushFee = $rush ? TripRules::rushFee() : 0.0;
 
         $min = TripRules::minOrderFee();
         $distanceFee = TripRules::distanceFee($km, $perKm);
-        $vehicleFee = round((float) ($vehicle?->surcharge_price ?? 0), 2);
         $commission = TripRules::appCommission();
 
         return [
@@ -215,10 +214,9 @@ final class CustomerServiceTools extends ToolGroup
             'price_per_km' => round($perKm, 2),
             'min_order_fee' => $min,
             'distance_fee' => $distanceFee,
-            'vehicle_surcharge' => $vehicleFee,
             'rush_fee' => $rushFee,
             'app_commission' => $commission,
-            'total_aed' => round($min + $distanceFee + $vehicleFee + $commission + $rushFee, 2),
+            'total_aed' => round($min + $distanceFee + $commission + $rushFee, 2),
             'note' => 'Estimate. The final price is shown in the app before the customer confirms.',
         ];
     }

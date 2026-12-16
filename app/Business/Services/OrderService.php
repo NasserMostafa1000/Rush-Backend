@@ -372,14 +372,15 @@ class OrderService
         }
         $perKm = 0.0;
         if ($service) {
-            // Rush In Minutes is a flat fee (rush_fee), billed on the standard km rate.
-            $perKm = (float) ($service->standard_price ?? 0);
+            // Rush In Minutes is a flat fee (rush_fee); km rate is per vehicle.
+            $perKm = TripRules::kmRate($service, $this->vehicleCode($first));
         }
 
         $distanceFee = isset($payload['distance_fee'])
             ? (float) $payload['distance_fee']
             : ($distance !== null ? TripRules::distanceFee($distance, $perKm) : null);
-        $vehicleFee = isset($payload['vehicle_fee']) ? (float) $payload['vehicle_fee'] : null;
+        // The flat vehicle surcharge was replaced by per-vehicle km prices.
+        $vehicleFee = null;
         $commission = isset($payload['app_commission'])
             ? (float) $payload['app_commission']
             : TripRules::appCommission();
@@ -403,6 +404,17 @@ class OrderService
             'app_commission' => round($commission, 2),
             'pricing_breakdown' => $breakdown,
         ];
+    }
+
+    /** @param  array<string, mixed>  $detail */
+    private function vehicleCode(array $detail): ?string
+    {
+        $v = $detail['transportation'] ?? $detail['transportation_id'] ?? null;
+        if (is_numeric($v)) {
+            return \App\Data\Models\ServiceTransportation::query()->whereKey((int) $v)->value('code');
+        }
+
+        return is_string($v) ? strtolower($v) : null;
     }
 
     /**

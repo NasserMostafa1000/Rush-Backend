@@ -96,7 +96,7 @@ trait ManagesDriverVehicle
     }
 
     /**
-     * @param  array{surcharge_price?: mixed, label?: mixed}  $data
+     * @param  array{label?: mixed}  $data
      * @return array<string, mixed>
      */
     public function updateTransportation(int $id, array $data): array
@@ -107,9 +107,6 @@ trait ManagesDriverVehicle
         }
 
         $updates = [];
-        if (array_key_exists('surcharge_price', $data) && $data['surcharge_price'] !== null) {
-            $updates['surcharge_price'] = round((float) $data['surcharge_price'], 2);
-        }
         if (array_key_exists('label', $data) && is_string($data['label']) && $data['label'] !== '') {
             $updates['label'] = $data['label'];
         }
@@ -124,7 +121,7 @@ trait ManagesDriverVehicle
             'id' => (int) $row->id,
             'code' => $row->code,
             'label' => $row->label,
-            'surcharge_price' => (string) $row->surcharge_price,
+            'surcharge_price' => '0.00',
             'currency' => strtoupper((string) config('services.stripe.currency', 'aed')),
         ];
     }

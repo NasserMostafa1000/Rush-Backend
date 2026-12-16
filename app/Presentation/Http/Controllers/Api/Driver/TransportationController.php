@@ -22,7 +22,6 @@ class TransportationController extends Controller
     public function update(Request $request, int $transportation)
     {
         $data = $request->validate([
-            'surcharge_price' => ['nullable', 'numeric', 'min:0'],
             'label' => ['nullable', 'string', 'max:64'],
         ]);
 

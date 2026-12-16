@@ -49,12 +49,6 @@ class TransportationResource extends Resource
             Forms\Components\TextInput::make('label')
                 ->required()
                 ->maxLength(64),
-            Forms\Components\TextInput::make('surcharge_price')
-                ->label(__('admin.fields.surcharge_price'))
-                ->numeric()
-                ->required()
-                ->minValue(0)
-                ->helperText(fn () => app()->getLocale() === 'ar' ? 'تُضاف إلى رسوم التوصيل عند اختيار هذه المركبة.' : 'Added to the delivery fee when this vehicle is selected.'),
         ])->columns(2);
     }
 
@@ -65,7 +59,6 @@ class TransportationResource extends Resource
                 Tables\Columns\TextColumn::make('id')->sortable(),
                 Tables\Columns\TextColumn::make('code'),
                 Tables\Columns\TextColumn::make('label')->searchable(),
-                Tables\Columns\TextColumn::make('surcharge_price')->money('AED'),
                 Tables\Columns\TextColumn::make('updated_at')->dateTime()->toggleable(),
             ])
             ->actions([

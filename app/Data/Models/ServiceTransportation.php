@@ -14,14 +14,12 @@ class ServiceTransportation extends Model
         'id',
         'code',
         'label',
-        'surcharge_price',
     ];
 
     protected function casts(): array
     {
         return [
             'id' => 'integer',
-            'surcharge_price' => 'decimal:2',
         ];
     }
 

@@ -126,7 +126,7 @@ class OrderResource extends Resource
                         Forms\Components\TextInput::make('distance_fee')
                             ->numeric()
                             ->rushHelp('Distance × per-km fee.', 'رسوم المسافة × سعر الكم.'),
-                        Forms\Components\TextInput::make('vehicle_fee')
+                        Forms\Components\TextInput::make('vehicle_fee')->hidden()
                             ->numeric()
                             ->rushHelp('Vehicle surcharge.', 'رسوم المركبة الإضافية.'),
                         Forms\Components\TextInput::make('app_commission')

@@ -31,7 +31,7 @@ class CatalogController extends Controller
     {
         $data = $request->validate([
             'standard_price' => ['nullable', 'numeric', 'min:0'],
-            'rushing_time_price' => ['nullable', 'numeric', 'min:0'],
+            'car_price_per_km' => ['nullable', 'numeric', 'min:0'],
             'service_name' => ['nullable', 'string', 'max:120'],
         ]);
 

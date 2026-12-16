@@ -40,9 +40,7 @@ class CatalogCacheObserver
                 'id' => (int) $model->id,
                 'code' => $model->code,
                 'label' => $model->label,
-                'surcharge_price' => $model->surcharge_price !== null
-                    ? (string) $model->surcharge_price
-                    : '0.00',
+                'surcharge_price' => '0.00',
                 'currency' => strtoupper((string) config('services.stripe.currency', 'aed')),
             ];
             $this->cache->upsertListItem(

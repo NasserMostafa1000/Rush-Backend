@@ -14,7 +14,7 @@ class Service extends Model
         'id',
         'service_name',
         'standard_price',
-        'rushing_time_price',
+        'car_price_per_km',
     ];
 
     protected function casts(): array
@@ -22,7 +22,7 @@ class Service extends Model
         return [
             'id' => 'integer',
             'standard_price' => 'decimal:2',
-            'rushing_time_price' => 'decimal:2',
+            'car_price_per_km' => 'decimal:2',
         ];
     }
 

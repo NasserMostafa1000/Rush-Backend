@@ -81,9 +81,8 @@ class CatalogService
                     'id' => (int) $t->id,
                     'code' => $t->code,
                     'label' => $t->label,
-                    'surcharge_price' => $t->surcharge_price !== null
-                        ? (string) $t->surcharge_price
-                        : '0.00',
+                    // Old apps add this flat fee; per-vehicle km prices replaced it.
+                    'surcharge_price' => '0.00',
                     'currency' => strtoupper((string) config('services.stripe.currency', 'aed')),
                 ])
                 ->values()
@@ -92,7 +91,7 @@ class CatalogService
     }
 
     /**
-     * @param  array{standard_price?: mixed, rushing_time_price?: mixed, service_name?: mixed}  $data
+     * @param  array{standard_price?: mixed, car_price_per_km?: mixed, service_name?: mixed}  $data
      * @return array<string, mixed>
      */
     public function updateService(int $id, array $data): array
@@ -106,8 +105,8 @@ class CatalogService
         if (array_key_exists('standard_price', $data) && $data['standard_price'] !== null) {
             $updates['standard_price'] = round((float) $data['standard_price'], 2);
         }
-        if (array_key_exists('rushing_time_price', $data) && $data['rushing_time_price'] !== null) {
-            $updates['rushing_time_price'] = round((float) $data['rushing_time_price'], 2);
+        if (array_key_exists('car_price_per_km', $data) && $data['car_price_per_km'] !== null) {
+            $updates['car_price_per_km'] = round((float) $data['car_price_per_km'], 2);
         }
         if (array_key_exists('service_name', $data) && is_string($data['service_name']) && $data['service_name'] !== '') {
             $updates['service_name'] = $data['service_name'];
@@ -146,6 +145,7 @@ class CatalogService
             },
             'name' => $s->service_name,
             'standard_price' => $s->standard_price !== null ? (string) $s->standard_price : null,
+            'car_price_per_km' => (string) ($s->car_price_per_km ?? $s->standard_price ?? '0'),
             // Rush is a flat fee now; old apps read this as the rush km rate, so it
             // mirrors the standard rate and the server adds rush_fee on top.
             'rushing_time_price' => $s->standard_price !== null ? (string) $s->standard_price : null,

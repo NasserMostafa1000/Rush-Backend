@@ -76,16 +76,30 @@ final class TripRules
             return (float) $order->per_km_rate;
         }
 
-        $order->loadMissing(['service', 'details.deliverySpeed']);
+        $order->loadMissing(['service', 'details.deliverySpeed', 'details.transportation']);
         $service = $order->service;
         if (! $service instanceof Service) {
             return 0.0;
         }
 
-        // Rush In Minutes is a flat fee (rushFee), not a different km rate.
-        $rate = (float) ($service->standard_price ?? 0);
+        // Rush In Minutes is a flat fee (rushFee); the km rate depends on the vehicle.
+        $code = $order->details->first()?->transportation?->code;
+        $rate = self::kmRate($service, $code);
 
         return round($rate, 2);
+    }
+
+    /** Per-km price for a vehicle code (car has its own price, motorcycle uses standard). */
+    public static function kmRate(?Service $service, ?string $vehicleCode): float
+    {
+        if (! $service) {
+            return 0.0;
+        }
+        if ($vehicleCode === 'car' && $service->car_price_per_km !== null) {
+            return (float) $service->car_price_per_km;
+        }
+
+        return (float) ($service->standard_price ?? 0);
     }
 
     public static function billableKm(float $km): float

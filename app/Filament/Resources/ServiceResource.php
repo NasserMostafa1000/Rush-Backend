@@ -58,14 +58,14 @@ class ServiceResource extends Resource
                 ->required()
                 ->minValue(0)
                 ->validationAttribute(__('admin.fields.standard_price'))
-                ->rushHelp('Standard (non-rush) price in AED.', 'السعر العادي (غير المستعجل) بالدرهم.'),
-            Forms\Components\TextInput::make('rushing_time_price')
-                ->label(__('admin.fields.rushing_time_price'))
+                ->rushHelp('Price per km in AED when the customer picks a motorcycle.', 'سعر الكيلو بالدرهم عند اختيار دراجة نارية.'),
+            Forms\Components\TextInput::make('car_price_per_km')
+                ->label(__('admin.fields.car_price_per_km'))
                 ->numeric()
                 ->required()
                 ->minValue(0)
-                ->validationAttribute(__('admin.fields.rushing_time_price'))
-                ->rushHelp('Rush / faster delivery price in AED.', 'سعر التوصيل المستعجل بالدرهم.'),
+                ->validationAttribute(__('admin.fields.car_price_per_km'))
+                ->rushHelp('Price per km in AED when the customer picks a car.', 'سعر الكيلو بالدرهم عند اختيار سيارة.'),
         ])->columns(2);
     }
 
@@ -76,7 +76,7 @@ class ServiceResource extends Resource
                 Tables\Columns\TextColumn::make('id')->label(__('admin.fields.id'))->sortable(),
                 Tables\Columns\TextColumn::make('service_name')->label(__('admin.fields.service_name'))->searchable(),
                 Tables\Columns\TextColumn::make('standard_price')->label(__('admin.fields.standard_price'))->money('AED'),
-                Tables\Columns\TextColumn::make('rushing_time_price')->label(__('admin.fields.rushing_time_price'))->money('AED'),
+                Tables\Columns\TextColumn::make('car_price_per_km')->label(__('admin.fields.car_price_per_km'))->money('AED'),
                 Tables\Columns\TextColumn::make('updated_at')->label(__('admin.fields.updated_at'))->dateTime()->toggleable(),
             ])
             ->actions([
