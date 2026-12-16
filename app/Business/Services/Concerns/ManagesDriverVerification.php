@@ -32,6 +32,7 @@ trait ManagesDriverVerification
             'submitted_at' => now(),
             'id_docs_draft_at' => null,
             'verification_note' => null,
+            'requested_fields' => null,
         ])->save();
 
         $this->cache->invalidateDriverProfile((int) $user->id);

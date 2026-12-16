@@ -79,6 +79,7 @@ final class DriverTableSchema
                         DriverProfile::STATUS_UNDER_REVIEW => __('admin.driver_status.under_review'),
                         DriverProfile::STATUS_APPROVED => __('admin.driver_status.approved'),
                         DriverProfile::STATUS_REJECTED => __('admin.driver_status.rejected'),
+                        DriverProfile::STATUS_CHANGES_REQUESTED => __('admin.driver_status.changes_requested'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         if (blank($data['value'] ?? null)) {

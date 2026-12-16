@@ -50,6 +50,15 @@ trait ManagesDriverVehicle
             $payload['document_path'] = $this->r2->upload($document, 'drivers/vehicles');
         }
 
+        $profile = $this->ensureProfile($user);
+        if ($this->stagesChanges($profile)) {
+            // Approved driver: vehicle change waits for the admin.
+            unset($payload['is_current']);
+            $this->stageChanges($user, $profile, ['vehicle' => $payload]);
+
+            return ['driver' => $this->present($user->fresh())];
+        }
+
         DB::transaction(function () use ($user, $payload) {
             DriverVehicle::query()
                 ->where('user_id', $user->id)

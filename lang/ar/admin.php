@@ -374,6 +374,39 @@ return [
         'closed' => 'مغلقة',
     ],
 
+    'driver_changes' => array (
+  'section' => 'تعديلات بانتظار الموافقة',
+  'approve' => 'قبول التعديلات',
+  'reject' => 'رفض التعديلات',
+  'approve_help' => 'تصبح البيانات والمستندات الجديدة فعّالة ويتم حذف المستندات القديمة.',
+  'approved' => 'تم قبول التعديلات',
+  'rejected' => 'تم رفض التعديلات',
+  'request' => 'طلب تعديل',
+  'requested' => 'تم إرسال طلب التعديل للسائق',
+  'fields' => 'المطلوب تعديله',
+  'note' => 'رسالة للسائق',
+  'driver_approved' => 'تم قبول السائق',
+  'driver_rejected' => 'تم رفض السائق',
+  'help' => 'أرسل السائق هذه التعديلات في :date. تظل البيانات الحالية فعّالة حتى توافق.',
+  'item' => 'البند',
+  'current' => 'الحالي',
+  'new' => 'الجديد',
+  'field' => 
+  array (
+    'name' => 'الاسم',
+    'national_id_number' => 'رقم الهوية الإماراتية',
+    'national_id_front' => 'الهوية (الوجه الأمامي)',
+    'national_id_back' => 'الهوية (الوجه الخلفي)',
+    'personal_photo' => 'الصورة الشخصية',
+    'driving_license' => 'رخصة القيادة',
+    'vehicle' => 'بيانات المركبة',
+    'vehicle_image' => 'صورة المركبة',
+    'vehicle_document' => 'ملكية المركبة',
+    'emergency_contact' => 'جهة اتصال الطوارئ',
+    'bank' => 'البيانات البنكية',
+  ),
+),
+
     'order_status' => [
         'pending_payment' => 'بانتظار الدفع',
         'awaiting_cash' => 'بانتظار الكاش',
@@ -386,6 +419,7 @@ return [
     ],
 
     'driver_status' => [
+        'changes_requested' => 'مطلوب تعديل',
         'incomplete' => 'غير مكتمل',
         'under_review' => 'قيد المراجعة',
         'approved' => 'معتمد',

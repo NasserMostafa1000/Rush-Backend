@@ -30,7 +30,7 @@ class ViewDriver extends ViewRecord
                     /** @var User $record */
                     $record = $this->getRecord();
                     app(DriverService::class)->setVerificationStatus($record, DriverProfile::STATUS_APPROVED);
-                    Notification::make()->title('Driver approved')->success()->send();
+                    Notification::make()->title(__('admin.driver_changes.driver_approved'))->success()->send();
                     $this->refreshFormData(['driverProfile']);
                 }),
             Actions\Action::make('reject')
@@ -51,7 +51,53 @@ class ViewDriver extends ViewRecord
                         DriverProfile::STATUS_REJECTED,
                         $data['note'] ?? null,
                     );
-                    Notification::make()->title('Driver rejected')->danger()->send();
+                    Notification::make()->title(__('admin.driver_changes.driver_rejected'))->danger()->send();
+                    $this->refreshFormData(['driverProfile']);
+                }),
+            Actions\Action::make('approveChanges')
+                ->label(__('admin.driver_changes.approve'))
+                ->icon('heroicon-o-check')
+                ->color('success')
+                ->visible(fn (): bool => ! empty($this->driver()?->pending_changes))
+                ->requiresConfirmation()
+                ->modalDescription(__('admin.driver_changes.approve_help'))
+                ->action(function (): void {
+                    app(DriverService::class)->approvePendingChanges($this->getRecord());
+                    Notification::make()->title(__('admin.driver_changes.approved'))->success()->send();
+                    $this->refreshFormData(['driverProfile']);
+                }),
+            Actions\Action::make('rejectChanges')
+                ->label(__('admin.driver_changes.reject'))
+                ->icon('heroicon-o-x-mark')
+                ->color('danger')
+                ->visible(fn (): bool => ! empty($this->driver()?->pending_changes))
+                ->form([
+                    Forms\Components\Textarea::make('note')->label(__('admin.fields.rejection_note')),
+                ])
+                ->action(function (array $data): void {
+                    app(DriverService::class)->rejectPendingChanges($this->getRecord(), $data['note'] ?? null);
+                    Notification::make()->title(__('admin.driver_changes.rejected'))->send();
+                    $this->refreshFormData(['driverProfile']);
+                }),
+            Actions\Action::make('requestChanges')
+                ->label(__('admin.driver_changes.request'))
+                ->icon('heroicon-o-pencil-square')
+                ->color('warning')
+                ->form([
+                    Forms\Components\CheckboxList::make('fields')
+                        ->label(__('admin.driver_changes.fields'))
+                        ->options(collect(DriverService::REQUESTABLE_FIELDS)
+                            ->mapWithKeys(fn (string $f) => [$f => __('admin.driver_changes.field.'.$f)])
+                            ->all())
+                        ->columns(2)
+                        ->required(),
+                    Forms\Components\Textarea::make('note')
+                        ->label(__('admin.driver_changes.note'))
+                        ->required(),
+                ])
+                ->action(function (array $data): void {
+                    app(DriverService::class)->requestChanges($this->getRecord(), $data['fields'] ?? [], (string) $data['note']);
+                    Notification::make()->title(__('admin.driver_changes.requested'))->warning()->send();
                     $this->refreshFormData(['driverProfile']);
                 }),
             Actions\EditAction::make(),

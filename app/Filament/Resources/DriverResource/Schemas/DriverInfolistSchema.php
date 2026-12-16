@@ -18,6 +18,19 @@ final class DriverInfolistSchema
                 ])
                 ->columnSpanFull(),
 
+            Infolists\Components\Section::make(__('admin.driver_changes.section'))
+                ->icon('heroicon-o-arrow-path')
+                ->visible(fn ($record): bool => ! empty($record?->driverProfile?->pending_changes))
+                ->schema([
+                    Infolists\Components\ViewEntry::make('pending_changes')
+                        ->label('')
+                        ->view('filament.resources.drivers.pending-changes')
+                        ->viewData(fn (Infolists\Components\ViewEntry $component): array => [
+                            'record' => $component->getRecord(),
+                        ])
+                        ->columnSpanFull(),
+                ]),
+
             Infolists\Components\Section::make(__('admin.sections.driver_documents'))
                 ->description(__('admin.sections.driver_documents_help'))
                 ->schema([

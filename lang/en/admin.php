@@ -374,6 +374,39 @@ return [
         'closed' => 'Closed',
     ],
 
+    'driver_changes' => array (
+  'section' => 'Changes waiting for approval',
+  'approve' => 'Approve changes',
+  'reject' => 'Reject changes',
+  'approve_help' => 'The new details and documents become active and the old documents are deleted.',
+  'approved' => 'Changes approved',
+  'rejected' => 'Changes rejected',
+  'request' => 'Request changes',
+  'requested' => 'Change request sent to the driver',
+  'fields' => 'What needs to be fixed',
+  'note' => 'Message to the driver',
+  'driver_approved' => 'Driver approved',
+  'driver_rejected' => 'Driver rejected',
+  'help' => 'The driver sent these changes on :date. Current details stay active until you approve.',
+  'item' => 'Item',
+  'current' => 'Current',
+  'new' => 'New',
+  'field' => 
+  array (
+    'name' => 'Name',
+    'national_id_number' => 'Emirates ID number',
+    'national_id_front' => 'Emirates ID (front)',
+    'national_id_back' => 'Emirates ID (back)',
+    'personal_photo' => 'Personal photo',
+    'driving_license' => 'Driving license',
+    'vehicle' => 'Vehicle details',
+    'vehicle_image' => 'Vehicle photo',
+    'vehicle_document' => 'Vehicle registration',
+    'emergency_contact' => 'Emergency contact',
+    'bank' => 'Bank details',
+  ),
+),
+
     'order_status' => [
         'pending_payment' => 'Pending payment',
         'awaiting_cash' => 'Awaiting cash',
@@ -386,6 +419,7 @@ return [
     ],
 
     'driver_status' => [
+        'changes_requested' => 'Changes requested',
         'incomplete' => 'Incomplete',
         'under_review' => 'Under review',
         'approved' => 'Approved',

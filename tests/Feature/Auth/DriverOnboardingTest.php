@@ -146,10 +146,19 @@ class DriverOnboardingTest extends TestCase
             'plate_number' => 'D-99999',
         ], ['Accept' => 'application/json'])
             ->assertOk()
-            ->assertJsonPath('driver.verification_status', 'under_review')
-            ->assertJsonPath('driver.can_go_online', false)
+            // Approved driver stays online; the change waits for the admin.
+            ->assertJsonPath('driver.verification_status', 'approved')
+            ->assertJsonPath('driver.can_go_online', true)
+            ->assertJsonPath('driver.has_pending_changes', true)
+            ->assertJsonPath('driver.vehicle.plate_number', 'D-48242');
+
+        app(\App\Business\Services\DriverService::class)->approvePendingChanges($driver->fresh());
+        Sanctum::actingAs($driver);
+        $this->getJson('/api/v1/driver/profile')
+            ->assertOk()
+            ->assertJsonPath('driver.has_pending_changes', false)
             ->assertJsonPath('driver.vehicle.transportation_id', ServiceTransportation::CAR)
-            ->assertJsonPath('driver.vehicle.transportation', 'car');
+            ->assertJsonPath('driver.vehicle.plate_number', 'D-99999');
     }
 
     public function test_non_driver_cannot_access_driver_endpoints(): void

@@ -5,6 +5,7 @@ namespace App\Business\Services;
 use App\Business\Cache\SmartCache;
 use App\Business\Exceptions\ApiException;
 use App\Business\Services\Concerns\BuildsDriverProfile;
+use App\Business\Services\Concerns\ManagesDriverChangeRequests;
 use App\Business\Services\Concerns\ManagesDriverVehicle;
 use App\Business\Services\Concerns\ManagesDriverVerification;
 use App\Data\Models\DriverProfile;
@@ -15,6 +16,7 @@ use Illuminate\Http\UploadedFile;
 class DriverService
 {
     use BuildsDriverProfile;
+    use ManagesDriverChangeRequests;
     use ManagesDriverVehicle;
     use ManagesDriverVerification;
 
@@ -74,12 +76,27 @@ class DriverService
             $updates['ziina_payment_link'] = trim((string) $data['ziina_payment_link']) ?: null;
         }
 
+        $name = array_key_exists('name', $data) && $data['name'] !== null ? trim((string) $data['name']) : '';
+
+        if ($this->stagesChanges($profile)) {
+            // Approved driver: wait for the admin, keep the live data.
+            $changes = array_filter($updates, fn ($v, $k) => $profile->{$k} !== $v, ARRAY_FILTER_USE_BOTH);
+            if ($name !== '' && $name !== $user->name) {
+                $changes['name'] = $name;
+            }
+            if ($changes !== []) {
+                $this->stageChanges($user, $profile, $changes);
+            }
+
+            return ['driver' => $this->present($user->fresh())];
+        }
+
         if ($updates !== []) {
             $this->applySensitiveChange($profile, $updates);
         }
 
-        if (array_key_exists('name', $data) && $data['name'] !== null && trim((string) $data['name']) !== '') {
-            $user->forceFill(['name' => trim((string) $data['name'])])->save();
+        if ($name !== '') {
+            $user->forceFill(['name' => $name])->save();
         }
 
         $this->cache->invalidateDriverProfile((int) $user->id);
@@ -100,6 +117,21 @@ class DriverService
         $profile = $this->ensureProfile($user);
         $updates = [];
         $idDocTouched = false;
+
+        if ($this->stagesChanges($profile)) {
+            $staged = array_filter([
+                'national_id_front_path' => $nationalIdFront ? $this->r2->upload($nationalIdFront, 'drivers/id') : null,
+                'national_id_back_path' => $nationalIdBack ? $this->r2->upload($nationalIdBack, 'drivers/id') : null,
+                'personal_photo_path' => $personalPhoto ? $this->r2->upload($personalPhoto, 'drivers/photos') : null,
+                'driving_license_front_path' => $drivingLicenseFront ? $this->r2->upload($drivingLicenseFront, 'drivers/licenses') : null,
+            ]);
+            if ($staged === []) {
+                throw ApiException::make('documents_required', 'At least one document file is required.', 422);
+            }
+            $this->stageChanges($user, $profile, $staged);
+
+            return ['driver' => $this->present($user->fresh())];
+        }
 
         if ($nationalIdFront) {
             $this->r2->delete($profile->national_id_front_path);

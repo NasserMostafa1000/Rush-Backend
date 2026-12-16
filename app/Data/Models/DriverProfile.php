@@ -15,12 +15,16 @@ class DriverProfile extends Model
 
     public const STATUS_REJECTED = 'rejected';
 
+    /** Admin asked the driver to fix specific fields, then resubmit. */
+    public const STATUS_CHANGES_REQUESTED = 'changes_requested';
+
     /** @var list<string> */
     public const STATUSES = [
         self::STATUS_INCOMPLETE,
         self::STATUS_UNDER_REVIEW,
         self::STATUS_APPROVED,
         self::STATUS_REJECTED,
+        self::STATUS_CHANGES_REQUESTED,
     ];
 
     protected $fillable = [
@@ -38,6 +42,9 @@ class DriverProfile extends Model
         'service_area',
         'verification_status',
         'verification_note',
+        'pending_changes',
+        'pending_submitted_at',
+        'requested_fields',
         'submitted_at',
         'id_docs_draft_at',
         'verified_at',
@@ -61,6 +68,9 @@ class DriverProfile extends Model
             'last_longitude' => 'decimal:7',
             'last_online_at' => 'datetime',
             'ai_check' => 'array',
+            'pending_changes' => 'array',
+            'pending_submitted_at' => 'datetime',
+            'requested_fields' => 'array',
             'ai_checked_at' => 'datetime',
         ];
     }
