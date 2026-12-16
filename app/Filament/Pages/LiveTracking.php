@@ -72,13 +72,19 @@ class LiveTracking extends Page
             ->orderBy('ordered_at')
             ->get()
             ->groupBy('driver_id');
+        $stats = Order::query()
+            ->whereIn('driver_id', $ids)
+            ->where('status_id', OrderStatus::DELIVERED)
+            ->groupBy('driver_id')
+            ->selectRaw('driver_id, count(*) as delivered, avg(rating) as rating, count(rating) as ratings')
+            ->get()->keyBy('driver_id');
 
         $drivers = [];
         foreach ($profiles as $p) {
             if (! $p->user instanceof User) {
                 continue;
             }
-            $drivers[] = $this->presentDriver($p->user, $p, $vehicles->get($p->user_id), $orders->get($p->user_id, collect()));
+            $drivers[] = $this->presentDriver($p->user, $p, $vehicles->get($p->user_id), $orders->get($p->user_id, collect()), $stats->get($p->user_id));
         }
 
         return ['drivers' => $drivers, 'at' => now('Asia/Dubai')->format('H:i:s')];
@@ -120,7 +126,7 @@ class LiveTracking extends Page
         Notification::make()->title(__('admin.live.notify_sent'))->success()->send();
     }
 
-    private function presentDriver(User $user, DriverProfile $p, ?DriverVehicle $vehicle, $orders): array
+    private function presentDriver(User $user, DriverProfile $p, ?DriverVehicle $vehicle, $orders, $stat = null): array
     {
         $lat = (float) $p->last_latitude;
         $lng = (float) $p->last_longitude;
@@ -146,7 +152,11 @@ class LiveTracking extends Page
             'lng' => $lng,
             'vehicle' => $type,
             'vehicle_label' => AutoLabel::value($type),
-            'vehicle_text' => trim(($vehicle?->model ?? '').' · '.($vehicle?->plate_number ?? ''), ' ·'),
+            'vehicle_text' => trim(($vehicle?->model ?? '').' · '.($vehicle?->color ? AutoLabel::value((string) $vehicle->color) : '').' · '.($vehicle?->plate_number ?? ''), ' ·'),
+            'profile_url' => \App\Filament\Resources\DriverResource::getUrl('view', ['record' => $user->id]),
+            'delivered' => (int) ($stat->delivered ?? 0),
+            'rating' => isset($stat->ratings) && (int) $stat->ratings > 0 ? number_format((float) $stat->rating, 1).' ★ ('.(int) $stat->ratings.')' : null,
+            'area' => $p->service_area ?: null,
             'route' => $route,
             'orders' => $presented,
         ];

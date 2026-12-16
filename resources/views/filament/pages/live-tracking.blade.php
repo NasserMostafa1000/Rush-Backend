@@ -37,24 +37,34 @@
             'updated' => __('admin.live.updated'),
             'drivers' => __('admin.live.drivers'),
             'fullscreen' => __('admin.live.fullscreen'),
+            'exit_full' => __('admin.live.exit_full'),
+            'delivered_count' => __('admin.live.delivered_count'),
+            'rating' => __('admin.live.rating'),
+            'area' => __('admin.live.area'),
+            'open_profile' => __('admin.live.open_profile'),
         ];
     @endphp
 
-    <div x-data="liveTracking(@js($t))" x-ref="wrap" class="relative rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"
-         :style="full ? 'height:100vh' : 'height:calc(100vh - 11rem); min-height:520px'">
-        <div wire:ignore x-ref="map" class="absolute inset-0 z-0"></div>
+    <div x-data="liveTracking(@js($t))" x-ref="wrap"
+         class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"
+         :style="full
+            ? 'position:fixed;inset:0;z-index:9999;border-radius:0;'
+            : 'position:relative;overflow:hidden;height:calc(100vh - 11rem);min-height:560px;'">
+        <div wire:ignore x-ref="map" style="position:absolute;inset:0;z-index:0;"></div>
 
-        <button type="button" @click="toggleFull()" class="absolute top-3 end-3 z-[500] rounded-lg bg-white dark:bg-gray-800 shadow px-3 py-2 text-sm font-medium"
-                x-text="full ? '✕' : '⛶'" :title="t.fullscreen"></button>
-
-        <div class="absolute top-3 start-14 z-[500] rounded-lg bg-white/95 dark:bg-gray-800/95 shadow px-3 py-1.5 text-xs flex gap-3">
+        <div style="position:absolute;top:12px;inset-inline-start:56px;z-index:1000;display:flex;gap:12px;align-items:center;padding:6px 12px;border-radius:10px;background:rgba(255,255,255,.95);box-shadow:0 1px 4px rgba(0,0,0,.2);font-size:13px;color:#111;">
             <span x-text="'🚗 ' + drivers.filter(d => d.vehicle === 'car').length"></span>
             <span x-text="'🏍️ ' + drivers.filter(d => d.vehicle !== 'car').length"></span>
-            <span class="text-gray-500" x-text="t.updated + ' ' + at"></span>
+            <span style="color:#6b7280" x-text="t.updated + ' ' + at"></span>
         </div>
 
-        <div class="absolute top-14 bottom-3 end-3 z-[500] w-80 max-w-[85%] rounded-xl bg-white/95 dark:bg-gray-900/95 shadow-lg p-4 overflow-y-auto">
-            <div class="flex items-center justify-between text-xs text-gray-500 mb-3">
+        <button type="button" @click="toggleFull()"
+                style="position:absolute;top:12px;inset-inline-end:12px;z-index:1000;padding:8px 12px;border-radius:10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);font-size:14px;font-weight:600;color:#111;"
+                x-text="full ? '✕ ' + t.exit_full : '⛶ ' + t.fullscreen"></button>
+
+        <div class="bg-white dark:bg-gray-900"
+             style="position:absolute;top:60px;bottom:12px;inset-inline-end:12px;z-index:1000;width:360px;max-width:88%;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.22);padding:16px;overflow-y:auto;">
+            <div class="flex items-center justify-between text-xs text-gray-500" style="margin-bottom:12px">
                 <span x-text="t.drivers + ': ' + drivers.length"></span>
                 <span x-text="t.updated + ' ' + at"></span>
             </div>
@@ -66,29 +76,33 @@
                         <button type="button" @click="select(d.id)" class="w-full text-start flex items-center gap-2 p-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800">
                             <span x-text="d.vehicle === 'car' ? '🚗' : '🏍️'"></span>
                             <span class="font-medium" x-text="d.name"></span>
-                            <span class="ms-auto text-xs" :class="d.online ? 'text-success-600' : 'text-gray-400'" x-text="d.orders.length + ' ' + t.orders"></span>
+                            <span class="ms-auto text-xs" :style="d.online ? 'color:#16a34a' : 'color:#9ca3af'" x-text="d.orders.length + ' ' + t.orders"></span>
                         </button>
                     </template>
                 </div>
             </template>
 
             <template x-if="selected">
-                <div class="space-y-3 text-sm">
+                <div class="text-sm" style="display:flex;flex-direction:column;gap:12px">
                     <button type="button" class="text-xs text-primary-600" @click="unselect()">←</button>
                     <div>
                         <div class="text-lg font-bold" x-text="selected.name"></div>
-                        <div :class="selected.online ? 'text-success-600' : 'text-gray-500'" x-text="(selected.online ? t.online : t.offline) + (selected.last_seen ? ' · ' + t.last_seen + ' ' + selected.last_seen : '')"></div>
+                        <div :style="selected.online ? 'color:#16a34a' : 'color:#6b7280'" x-text="(selected.online ? t.online : t.offline) + (selected.last_seen ? ' · ' + t.last_seen + ' ' + selected.last_seen : '')"></div>
                     </div>
                     <div class="grid gap-1">
                         <div><span class="text-gray-500" x-text="t.phone + ': '"></span><a class="text-primary-600" :href="'tel:+' + selected.phone" x-text="selected.phone"></a></div>
                         <div><span class="text-gray-500" x-text="t.email + ': '"></span><a class="text-primary-600" :href="'mailto:' + selected.email" x-text="selected.email"></a></div>
                         <div><span class="text-gray-500" x-text="t.vehicle + ': '"></span><span x-text="selected.vehicle_label + (selected.vehicle_text ? ' · ' + selected.vehicle_text : '')"></span></div>
+                        <div><span class="text-gray-500" x-text="t.delivered_count + ': '"></span><span x-text="selected.delivered"></span></div>
+                        <div x-show="selected.rating"><span class="text-gray-500" x-text="t.rating + ': '"></span><span x-text="selected.rating"></span></div>
+                        <div x-show="selected.area"><span class="text-gray-500" x-text="t.area + ': '"></span><span x-text="selected.area"></span></div>
+                        <a :href="selected.profile_url" class="text-primary-600 font-medium" x-text="t.open_profile + ' →'"></a>
                         <div x-show="selected.route && selected.route.km"><span class="text-gray-500" x-text="t.km_left + ': '"></span><span x-text="selected.route ? selected.route.km + ' km' : ''"></span></div>
                     </div>
 
                     <details class="rounded-lg border border-gray-200 dark:border-gray-700 p-2">
                         <summary class="cursor-pointer font-medium" x-text="t.notify"></summary>
-                        <div class="mt-2 space-y-2">
+                        <div class="mt-2" style="display:flex;flex-direction:column;gap:8px">
                             <input type="text" x-model="msgTitle" :placeholder="t.notify_title" class="w-full rounded-lg border-gray-300 dark:bg-gray-800 text-sm">
                             <textarea x-model="msgBody" :placeholder="t.notify_body" rows="2" class="w-full rounded-lg border-gray-300 dark:bg-gray-800 text-sm"></textarea>
                             <x-filament::button size="sm" x-on:click="$wire.notifyDriver(selected.id, msgTitle, msgBody).then(() => { msgTitle = ''; msgBody = ''; })" x-text="t.send"></x-filament::button>
@@ -98,10 +112,10 @@
                     <div class="font-semibold" x-text="t.orders + ' (' + selected.orders.length + ')'"></div>
                     <p x-show="!selected.orders.length" class="text-gray-500" x-text="t.no_orders"></p>
                     <template x-for="o in selected.orders" :key="o.id">
-                        <div class="rounded-lg border p-3 space-y-1" :class="o.current ? 'border-success-500' : 'border-gray-200 dark:border-gray-700'">
+                        <div class="rounded-lg border p-3 border-gray-200 dark:border-gray-700" style="display:flex;flex-direction:column;gap:4px" :style="o.current ? 'border-color:#16a34a;border-width:2px' : ''">
                             <div class="flex items-center justify-between">
                                 <a :href="o.url" class="font-bold text-primary-600" x-text="o.id"></a>
-                                <span class="text-xs rounded-full px-2 py-0.5" :class="o.current ? 'bg-success-100 text-success-700' : 'bg-gray-100 text-gray-600'" x-text="(o.current ? t.current : t.queued) + ' · ' + o.status"></span>
+                                <span class="text-xs rounded-full px-2 py-0.5" :style="o.current ? 'background:#dcfce7;color:#15803d' : 'background:#f3f4f6;color:#4b5563'" x-text="(o.current ? t.current : t.queued) + ' · ' + o.status"></span>
                             </div>
                             <div><span class="text-gray-500" x-text="t.customer + ': '"></span><span x-text="o.customer"></span></div>
                             <div><span class="text-gray-500" x-text="t.payment + ': '"></span><span x-text="o.payment + ' · ' + t.payer + ': ' + o.payer"></span></div>
@@ -109,7 +123,7 @@
                             <div x-show="o.cash"><span class="text-gray-500" x-text="t.cash + ': '"></span><span class="font-semibold" x-text="o.cash"></span></div>
                             <div x-show="o.goods"><span class="text-gray-500" x-text="t.goods + ': '"></span><span class="font-semibold" x-text="o.goods"></span></div>
                             <template x-for="(s, i) in o.stops" :key="i">
-                                <div class="mt-2 rounded-md bg-gray-50 dark:bg-gray-800 p-2 space-y-0.5">
+                                <div class="mt-2 rounded-md bg-gray-50 dark:bg-gray-800 p-2" style="display:flex;flex-direction:column;gap:2px">
                                     <div><span class="text-gray-500" x-text="t.pickup + ': '"></span><span x-text="s.pickup"></span></div>
                                     <div><span class="text-gray-500" x-text="t.sender + ': '"></span><span x-text="s.sender"></span></div>
                                     <div><span class="text-gray-500" x-text="t.dropoff + ': '"></span><span x-text="s.dropoff"></span></div>
@@ -117,7 +131,7 @@
                                     <div><span class="text-gray-500" x-text="t.package + ': '"></span><span x-text="s.package"></span></div>
                                     <div x-show="s.collect"><span class="text-gray-500" x-text="t.goods + ': '"></span><span x-text="s.collect"></span></div>
                                     <div x-show="s.pickup_notes || s.dropoff_notes"><span class="text-gray-500" x-text="t.notes + ': '"></span><span x-text="[s.pickup_notes, s.dropoff_notes].filter(Boolean).join(' · ')"></span></div>
-                                    <div x-show="s.delivered" class="text-success-600" x-text="'✓ ' + t.delivered"></div>
+                                    <div x-show="s.delivered" style="color:#16a34a" x-text="'✓ ' + t.delivered"></div>
                                 </div>
                             </template>
                             <a :href="o.url" class="inline-block mt-1 text-xs text-primary-600" x-text="t.open_order + ' →'"></a>
@@ -151,15 +165,22 @@
                     };
                     boot();
                     document.addEventListener('fullscreenchange', () => {
-                        this.full = !!document.fullscreenElement;
-                        setTimeout(() => map && map.invalidateSize(), 150);
+                        if (!document.fullscreenElement) { this.full = false; }
+                        setTimeout(() => map && map.invalidateSize(), 200);
                     });
                     document.addEventListener('livewire:navigating', () => clearInterval(timer), { once: true });
                 },
                 destroy() { clearInterval(timer); },
                 toggleFull() {
-                    if (document.fullscreenElement) { document.exitFullscreen(); }
-                    else { this.$refs.wrap.requestFullscreen(); }
+                    if (this.full) {
+                        this.full = false;
+                        if (document.fullscreenElement) { document.exitFullscreen(); }
+                    } else {
+                        this.full = true;
+                        const el = document.documentElement;
+                        if (el.requestFullscreen) { el.requestFullscreen().catch(() => {}); }
+                    }
+                    setTimeout(() => map && map.invalidateSize(), 200);
                 },
                 async refresh() {
                     const data = await this.$wire.snapshot();
