@@ -90,6 +90,7 @@ class OrderApiPresenter
             'delivery_proof_url' => $this->r2->url($order->delivery_proof_path),
             'picked_up_at' => $order->picked_up_at?->utc()->toIso8601String(),
             'dropoff_wait_started_at' => $order->dropoff_wait_started_at?->utc()->toIso8601String(),
+            'delivered_at' => $order->delivered_at?->utc()->toIso8601String(),
             'dropoff_wait_minutes' => TripRules::dropoffWaitMinutes(),
             'can_driver_cancel' => $this->canDriverCancel($order),
             'can_change_dropoff' => $this->canChangeDropoff($order),
