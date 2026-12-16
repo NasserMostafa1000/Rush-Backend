@@ -8,7 +8,9 @@ use Filament\Widgets\ChartWidget;
 
 class OrderStatusChart extends ChartWidget
 {
-    protected static ?int $sort = 4;
+    protected static ?int $sort = 6;
+
+    protected static ?string $maxHeight = '260px';
 
     public function getHeading(): ?string
     {

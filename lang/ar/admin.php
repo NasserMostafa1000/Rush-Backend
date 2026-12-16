@@ -297,6 +297,17 @@ return [
     'notifications_queued_body' => 'بدأ الإرسال في الخلفية لـ :count مستخدم. كل مستخدم سيستلم الرسالة بلغته المفضلة.',
 
     'dashboard' => [
+        'profit_heading' => 'صافي أرباح التطبيق',
+        'profit_total' => 'صافي الربح (الإجمالي)',
+        'profit_month' => 'صافي الربح هذا الشهر',
+        'profit_today' => 'صافي الربح اليوم',
+        'profit_breakdown' => 'العمولة :commission + رسوم Rush :rush − الخصومات :discounts',
+        'profit_orders' => ':n طلب تم توصيله',
+        'profit_drivers' => 'المدفوع للسائقين',
+        'profit_drivers_desc' => 'أرباح السائقين من الطلبات المُسلّمة',
+        'profit_last_14' => 'صافي الربح — آخر 14 يومًا (درهم)',
+        'chart_profit' => 'صافي الربح',
+        'aed' => ':v درهم',
         'customers' => 'العملاء',
         'customers_desc' => 'متاجر :stores · سائقون :drivers · أدمن :admins',
         'orders' => 'الطلبات',

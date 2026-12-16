@@ -33,6 +33,8 @@ class Dashboard extends BaseDashboard
     {
         return [
             StatsOverview::class,
+            \App\Filament\Widgets\ProfitOverview::class,
+            \App\Filament\Widgets\ProfitChart::class,
             OrdersChart::class,
             UsersByRoleChart::class,
             OrderStatusChart::class,

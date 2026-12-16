@@ -8,7 +8,9 @@ use Filament\Widgets\ChartWidget;
 
 class UsersByRoleChart extends ChartWidget
 {
-    protected static ?int $sort = 3;
+    protected static ?int $sort = 5;
+
+    protected static ?string $maxHeight = '260px';
 
     public function getHeading(): ?string
     {

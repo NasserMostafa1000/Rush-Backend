@@ -8,7 +8,9 @@ use Illuminate\Support\Carbon;
 
 class OrdersChart extends ChartWidget
 {
-    protected static ?int $sort = 2;
+    protected static ?int $sort = 4;
+
+    protected static ?string $maxHeight = '260px';
 
     public function getHeading(): ?string
     {

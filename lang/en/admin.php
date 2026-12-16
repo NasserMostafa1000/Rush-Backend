@@ -297,6 +297,17 @@ return [
     'notifications_queued_body' => 'Sending started in the background for :count users. Each user will get the message in their preferred language.',
 
     'dashboard' => [
+        'profit_heading' => 'App net profit',
+        'profit_total' => 'Net profit (all time)',
+        'profit_month' => 'Net profit this month',
+        'profit_today' => 'Net profit today',
+        'profit_breakdown' => 'Commission :commission + Rush fees :rush − discounts :discounts',
+        'profit_orders' => ':n delivered orders',
+        'profit_drivers' => 'Paid to drivers',
+        'profit_drivers_desc' => 'Driver earnings on delivered orders',
+        'profit_last_14' => 'Net profit — last 14 days (AED)',
+        'chart_profit' => 'Net profit',
+        'aed' => 'AED :v',
         'customers' => 'Customers',
         'customers_desc' => 'Stores :stores · Drivers :drivers · Admins :admins',
         'orders' => 'Orders',
