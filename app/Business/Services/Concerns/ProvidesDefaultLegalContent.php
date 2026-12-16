@@ -126,24 +126,28 @@ trait ProvidesDefaultLegalContent
                     'notice' => 'By using RUSH delivery services, you acknowledge and agree to the following terms and conditions.',
                     'sections' => [
                         [
-                            'title' => '1. Service Use',
-                            'body' => 'RUSH connects customers with drivers to deliver packages. You agree to provide accurate pickup, drop-off, and package details.',
+                            'title' => '1. Responsibility for Shipments',
+                            'body' => 'RUSH acts as an intermediary between customers and delivery drivers. We are not responsible for the contents of packages sent through our platform.',
                         ],
                         [
-                            'title' => '2. Payments',
-                            'body' => 'Fees, tips, promos, and loyalty redemptions are shown before you confirm. Card and cash rules follow the in-app checkout.',
+                            'title' => '2. Prohibited Items',
+                            'body' => 'Users are prohibited from sending illegal, dangerous, hazardous, prohibited, or restricted items through the service.',
                         ],
                         [
-                            'title' => '3. Prohibited Items',
-                            'body' => 'Illegal, dangerous, or restricted items cannot be delivered. Suspicious requests may be cancelled.',
+                            'title' => '3. Package Contents',
+                            'body' => 'The sender is solely responsible for ensuring that the package contents are lawful, properly packed, and accurately declared.',
                         ],
                         [
-                            'title' => '4. Liability',
-                            'body' => 'RUSH acts as an intermediary platform. Package contents and recipient availability remain the customer’s responsibility unless otherwise required by law.',
+                            'title' => '4. Loss or Damage',
+                            'body' => 'RUSH shall not be held liable for loss, damage, theft, leakage, or any consequences arising from the contents of a shipment, improper packaging, or inaccurate information provided by the sender.',
                         ],
                         [
-                            'title' => '5. Acceptance',
-                            'body' => 'Creating an account or placing an order confirms that you have read and agreed to these terms.',
+                            'title' => '5. Legal Compliance',
+                            'body' => 'The sender assumes full responsibility for any legal consequences, claims, penalties, or disputes related to the package contents.',
+                        ],
+                        [
+                            'title' => '6. Acceptance of Terms',
+                            'body' => 'By proceeding with your shipment, you confirm that you have read, understood, and agreed to this disclaimer.',
                         ],
                     ],
                     'footer_title' => 'RUSH Delivery Services',
@@ -155,24 +159,28 @@ trait ProvidesDefaultLegalContent
                     'notice' => 'باستخدام خدمات توصيل RUSH، فإنك تقر وتوافق على الشروط والأحكام التالية.',
                     'sections' => [
                         [
-                            'title' => '1. استخدام الخدمة',
-                            'body' => 'تربط RUSH العملاء بالسائقين لتوصيل الطرود. توافق على تقديم بيانات الاستلام والتسليم والطرود بدقة.',
+                            'title' => '1. المسؤولية عن الشحنات',
+                            'body' => 'تعمل RUSH كوسيط بين العملاء وسائقي التوصيل، ولسنا مسؤولين عن محتويات الطرود المرسلة عبر منصتنا.',
                         ],
                         [
-                            'title' => '2. المدفوعات',
-                            'body' => 'تظهر الرسوم والإكراميات والعروض واستبدال نقاط الولاء قبل التأكيد وفق قواعد الدفع داخل التطبيق.',
+                            'title' => '2. المواد المحظورة',
+                            'body' => 'يُمنع على المستخدمين إرسال أي مواد غير قانونية أو خطرة أو محظورة أو مقيدة عبر الخدمة.',
                         ],
                         [
-                            'title' => '3. المواد المحظورة',
-                            'body' => 'لا يمكن توصيل مواد غير قانونية أو خطرة أو محظورة، وقد يُلغى أي طلب مشبوه.',
+                            'title' => '3. محتويات الطرد',
+                            'body' => 'المرسل هو المسؤول الوحيد عن التأكد من أن محتويات الطرد قانونية ومغلفة بشكل سليم ومصرّح عنها بدقة.',
                         ],
                         [
-                            'title' => '4. المسؤولية',
-                            'body' => 'تعمل RUSH كمنصة وسيطة. يبقى محتوى الطرد وتوفر المستلم مسؤولية العميل ما لم يقتضِ القانون خلاف ذلك.',
+                            'title' => '4. الفقدان أو التلف',
+                            'body' => 'لا تتحمل RUSH أي مسؤولية عن الفقدان أو التلف أو السرقة أو التسرب أو أي عواقب ناتجة عن محتويات الشحنة أو سوء التغليف أو المعلومات غير الدقيقة المقدمة من المرسل.',
                         ],
                         [
-                            'title' => '5. القبول',
-                            'body' => 'إنشاء حساب أو تقديم طلب يؤكد أنك قرأت هذه الشروط ووافقت عليها.',
+                            'title' => '5. الالتزام القانوني',
+                            'body' => 'يتحمل المرسل المسؤولية الكاملة عن أي عواقب قانونية أو مطالبات أو غرامات أو نزاعات تتعلق بمحتويات الطرد.',
+                        ],
+                        [
+                            'title' => '6. قبول الشروط',
+                            'body' => 'بمتابعتك لإرسال الشحنة، فإنك تؤكد أنك قرأت هذا الإخلاء وفهمته ووافقت عليه.',
                         ],
                     ],
                     'footer_title' => 'خدمات توصيل RUSH',
