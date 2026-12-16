@@ -28,7 +28,10 @@ trait ClosesOrders
         $refund = DB::transaction(function () use ($order, $reason) {
             // Same lock as a driver's accept, so only one of the two can win.
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
-            $this->assertCancellable((int) $locked->status_id);
+            $queued = $this->isWaitingInQueue($locked);
+            if (! $queued) {
+                $this->assertCancellable((int) $locked->status_id);
+            }
             $order->setRawAttributes($locked->getAttributes(), true);
 
             // Stripe → original payment method. Unpaid intents are voided.
@@ -49,16 +52,29 @@ trait ClosesOrders
                 }
             }
 
+            $queuedDriver = $queued ? $order->driver : null;
             $this->payments->transitionOrder($order, OrderStatus::CANCELLED, 'Cancelled by customer: '.$reason);
             $order->forceFill([
+                'queue_position' => null,
                 'cancelled_at' => now('UTC'),
                 'cancellation_reason' => $reason,
                 'cancelled_by' => 'customer',
                 'refund_status' => $refund['refund_status'],
             ])->save();
 
-            return $refund;
+            return [$refund, $queuedDriver];
         });
+        [$refund, $queuedDriver] = $refund;
+
+        if ($queuedDriver) {
+            $this->notifications->push($queuedDriver, [
+                'title_en' => 'Order removed from your queue',
+                'title_ar' => 'تم حذف طلب من طابورك',
+                'body_en' => "The customer cancelled order {$order->id} before you started it.",
+                'body_ar' => "ألغى العميل الطلب {$order->id} قبل أن تبدأ فيه.",
+                'data' => ['type' => 'order_cancelled', 'order_id' => $order->id],
+            ]);
+        }
 
         $this->notifications->push($user, [
             'title_en' => 'Order cancelled',
@@ -88,6 +104,17 @@ trait ClosesOrders
             'refund_status' => $refund['refund_status'],
             'payment' => $refund['payment'],
         ];
+    }
+
+    /**
+     * A Standard order a driver accepted but has not started: it waits behind
+     * the driver's current order. The customer may still cancel it.
+     */
+    private function isWaitingInQueue(Order $order): bool
+    {
+        return (int) $order->status_id === OrderStatus::DRIVER_ASSIGNED
+            && $order->driver_id !== null
+            && ! \App\Business\Support\DriverQueue::isCurrent($order);
     }
 
     private function assertCancellable(int $statusId): void

@@ -132,4 +132,37 @@ class CancelOrderTest extends TestCase
             ->assertJsonPath('order.status', 'cancelled')
             ->assertJsonPath('refund_status', 'not_required');
     }
+
+    public function test_customer_can_cancel_an_order_waiting_in_the_driver_queue(): void
+    {
+        $driver = User::factory()->create(['user_role_id' => UserRole::DRIVER]);
+        [$user, $queued] = $this->userWithOrder(OrderStatus::DRIVER_ASSIGNED);
+        $current = Order::query()->create([
+            'id' => 'RSH-CUR001', 'user_id' => User::factory()->create()->id, 'service_id' => 1,
+            'status_id' => OrderStatus::PICKED_UP, 'total' => 20, 'subtotal' => 20,
+            'payment_method' => 'cash', 'ordered_at' => now('UTC')->subMinutes(10),
+            'driver_id' => $driver->id, 'queue_position' => 1,
+        ]);
+        $queued->forceFill(['driver_id' => $driver->id, 'queue_position' => 2])->save();
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/v1/orders/'.$queued->id)->assertOk()->assertJsonPath('order.can_cancel', true);
+        $this->postJson('/api/v1/orders/'.$queued->id.'/cancel', ['cancellation_reason' => 'Too long'])
+            ->assertOk()
+            ->assertJsonPath('order.status', 'cancelled')
+            ->assertJsonPath('refund_status', 'refunded');
+        $this->assertSame(OrderStatus::PICKED_UP, (int) $current->fresh()->status_id);
+    }
+
+    public function test_cannot_cancel_the_order_the_driver_is_working_on(): void
+    {
+        $driver = User::factory()->create(['user_role_id' => UserRole::DRIVER]);
+        [$user, $order] = $this->userWithOrder(OrderStatus::DRIVER_ASSIGNED);
+        $order->forceFill(['driver_id' => $driver->id, 'queue_position' => 1])->save();
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/v1/orders/'.$order->id)->assertOk()->assertJsonPath('order.can_cancel', false);
+        $this->postJson('/api/v1/orders/'.$order->id.'/cancel', ['cancellation_reason' => 'x'])
+            ->assertStatus(422)->assertJsonPath('code', 'cannot_cancel');
+    }
 }

@@ -108,6 +108,11 @@ class OrderApiPresenter
             'driver' => $this->presentDriverSummary($order),
             'is_rush' => DriverQueue::isRush($order),
             'queue_position' => $order->queue_position,
+            // Before a driver accepts, or while waiting in a driver's queue.
+            'can_cancel' => OrderStatus::isCancellable((int) $order->status_id)
+                || ((int) $order->status_id === OrderStatus::DRIVER_ASSIGNED
+                    && $order->driver_id !== null
+                    && ! \App\Business\Support\DriverQueue::isCurrent($order)),
             // Non-null while the order waits behind others in the driver's queue.
             'queue' => DriverQueue::infoFor($order),
             'receipt' => [
