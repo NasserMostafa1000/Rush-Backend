@@ -61,10 +61,10 @@ final class DriverFormSchema
                         ->rushHelp('When the driver submitted documents for review.', 'متى أرسل السائق مستنداته للمراجعة.'),
                     Forms\Components\DateTimePicker::make('verified_at')
                         ->rushHelp('When the driver was approved.', 'متى تم اعتماد السائق.'),
-                    Forms\Components\TextInput::make('last_latitude')
+                    Forms\Components\TextInput::make('last_latitude')->hidden()
                         ->numeric()
                         ->rushHelp('Last GPS latitude from the driver app.', 'آخر خط عرض من تطبيق السائق.'),
-                    Forms\Components\TextInput::make('last_longitude')
+                    Forms\Components\TextInput::make('last_longitude')->hidden()
                         ->numeric()
                         ->rushHelp('Last GPS longitude from the driver app.', 'آخر خط طول من تطبيق السائق.'),
                     Forms\Components\DateTimePicker::make('last_online_at')

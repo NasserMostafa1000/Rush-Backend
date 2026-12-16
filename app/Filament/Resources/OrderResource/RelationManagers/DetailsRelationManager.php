@@ -51,13 +51,13 @@ class DetailsRelationManager extends RelationManager
                 ->label(__('admin.fields.invoice'))
                 ->columnSpanFull()
                 ->content(fn (?OrderDetail $record) => UploadPreview::html($record?->invoice_image_path, __('admin.fields.invoice'), __('admin.no_file'))),
-            Forms\Components\TextInput::make('pickup_latitude')->numeric()
+            Forms\Components\TextInput::make('pickup_latitude')->hidden()->numeric()
                 ->rushHelp('Pickup GPS latitude.', 'خط عرض الاستلام.'),
-            Forms\Components\TextInput::make('pickup_longitude')->numeric()
+            Forms\Components\TextInput::make('pickup_longitude')->hidden()->numeric()
                 ->rushHelp('Pickup GPS longitude.', 'خط طول الاستلام.'),
-            Forms\Components\TextInput::make('dropoff_latitude')->numeric()
+            Forms\Components\TextInput::make('dropoff_latitude')->hidden()->numeric()
                 ->rushHelp('Dropoff GPS latitude.', 'خط عرض التسليم.'),
-            Forms\Components\TextInput::make('dropoff_longitude')->numeric()
+            Forms\Components\TextInput::make('dropoff_longitude')->hidden()->numeric()
                 ->rushHelp('Dropoff GPS longitude.', 'خط طول التسليم.'),
             Forms\Components\Textarea::make('pickup_notes')->rows(2)
                 ->rushHelp('Notes for pickup.', 'ملاحظات الاستلام.'),

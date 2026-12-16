@@ -68,7 +68,7 @@ final class DriverInfolistSchema
                             default => $state ?: '—',
                         })
                         ->badge(),
-                    Infolists\Components\TextEntry::make('public_id')->label(__('admin.fields.public_id'))->copyable(),
+                    Infolists\Components\TextEntry::make('public_id')->hidden()->label(__('admin.fields.public_id'))->copyable(),
                     Infolists\Components\TextEntry::make('driverProfile.national_id_number')
                         ->label(__('admin.fields.national_id_number')),
                     Infolists\Components\TextEntry::make('driverProfile.service_area')

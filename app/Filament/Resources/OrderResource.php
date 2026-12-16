@@ -172,7 +172,7 @@ class OrderResource extends Resource
                         Forms\Components\TextInput::make('distance_km')
                             ->numeric()
                             ->rushHelp('Estimated trip distance in km.', 'مسافة الرحلة التقديرية بالكم.'),
-                        Forms\Components\TextInput::make('offer_search_radius_m')
+                        Forms\Components\TextInput::make('offer_search_radius_m')->hidden()
                             ->numeric()
                             ->rushHelp('Current driver offer search radius in meters.', 'نصف قطر البحث الحالي عن السائقين بالأمتار.'),
                         Forms\Components\DateTimePicker::make('dropoff_wait_started_at')
@@ -188,12 +188,12 @@ class OrderResource extends Resource
                         Forms\Components\Textarea::make('rating_comment')
                             ->columnSpanFull()
                             ->rushHelp('Optional rating comment.', 'تعليق التقييم الاختياري.'),
-                        Forms\Components\Textarea::make('pricing_breakdown')
+                        Forms\Components\Textarea::make('pricing_breakdown')->hidden()
                             ->formatStateUsing(fn ($state) => is_array($state) ? json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : $state)
                             ->rows(8)
                             ->columnSpanFull()
                             ->rushHelp('Structured fee lines JSON.', 'بنود الرسوم بصيغة JSON.'),
-                        Forms\Components\TextInput::make('delivery_proof_path')
+                        Forms\Components\TextInput::make('delivery_proof_path')->hidden()
                             ->columnSpanFull()
                             ->rushHelp('R2 path of delivery proof image.', 'مسار R2 لصورة إثبات التسليم.'),
                     ])

@@ -28,7 +28,7 @@ final class DriverTableSchema
                     ->getStateUsing(fn (User $record): ?string => DriverAdminPresenter::personalPhotoUrl($record))
                     ->size(42),
                 Tables\Columns\TextColumn::make('id')->label(__('admin.fields.id'))->sortable()->toggleable(),
-                Tables\Columns\TextColumn::make('public_id')->label(__('admin.fields.public_id'))->searchable()->copyable()->toggleable(),
+                Tables\Columns\TextColumn::make('public_id')->hidden()->label(__('admin.fields.public_id'))->searchable()->copyable()->toggleable(),
                 Tables\Columns\TextColumn::make('name')->label(__('admin.fields.name'))->searchable()->sortable()
                     ->description(fn (User $record): string => $record->phone ?: '—'),
                 Tables\Columns\TextColumn::make('email')->label(__('admin.fields.email'))->searchable()->toggleable(),

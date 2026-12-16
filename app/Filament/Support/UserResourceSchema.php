@@ -36,7 +36,7 @@ final class UserResourceSchema
 
         $schema[] = Forms\Components\Section::make(__('admin.sections.account'))
             ->schema([
-                Forms\Components\TextInput::make('public_id')
+                Forms\Components\TextInput::make('public_id')->hidden()
                     ->disabled()
                     ->dehydrated(false)
                     ->visibleOn('edit')
@@ -156,19 +156,19 @@ final class UserResourceSchema
 
         $schema[] = Forms\Components\Section::make(__('admin.sections.location'))
             ->schema([
-                Forms\Components\TextInput::make('latitude')
+                Forms\Components\TextInput::make('latitude')->hidden()
                     ->numeric()
                     ->rushHelp(
                         'Last known GPS latitude.',
                         'آخر خط عرض معروف من الـ GPS.'
                     ),
-                Forms\Components\TextInput::make('longitude')
+                Forms\Components\TextInput::make('longitude')->hidden()
                     ->numeric()
                     ->rushHelp(
                         'Last known GPS longitude.',
                         'آخر خط طول معروف من الـ GPS.'
                     ),
-                Forms\Components\TextInput::make('h3_index')
+                Forms\Components\TextInput::make('h3_index')->hidden()
                     ->maxLength(32)
                     ->rushHelp(
                         'H3 hex index used to match nearby drivers.',
@@ -180,14 +180,14 @@ final class UserResourceSchema
                         'When location was last updated (read-only).',
                         'متى تم تحديث الموقع آخر مرة (للعرض فقط).'
                     ),
-                Forms\Components\TextInput::make('license_image_path')
+                Forms\Components\TextInput::make('license_image_path')->hidden()
                     ->maxLength(500)
                     ->columnSpanFull()
                     ->rushHelp(
                         'R2 object path for store/company trade license image.',
                         'مسار صورة الرخصة التجارية للمتجر على R2.'
                     ),
-                Forms\Components\TextInput::make('profile_image_path')
+                Forms\Components\TextInput::make('profile_image_path')->hidden()
                     ->maxLength(500)
                     ->columnSpanFull()
                     ->rushHelp(
@@ -204,7 +204,7 @@ final class UserResourceSchema
     {
         $columns = [
             Tables\Columns\TextColumn::make('id')->label(__('admin.fields.id'))->sortable()->toggleable(),
-            Tables\Columns\TextColumn::make('public_id')->label(__('admin.fields.public_id'))->searchable()->copyable()->toggleable(),
+            Tables\Columns\TextColumn::make('public_id')->hidden()->label(__('admin.fields.public_id'))->searchable()->copyable()->toggleable(),
             Tables\Columns\TextColumn::make('name')->label(__('admin.fields.name'))->searchable()->sortable(),
             Tables\Columns\TextColumn::make('email')->label(__('admin.fields.email'))->searchable()->toggleable(),
             Tables\Columns\TextColumn::make('phone')->label(__('admin.fields.phone'))->searchable()->toggleable(),
@@ -229,9 +229,9 @@ final class UserResourceSchema
             Tables\Columns\TextColumn::make('preferred_language')->label(__('admin.fields.preferred_language'))->badge()->toggleable(),
             Tables\Columns\TextColumn::make('loyalty_points')->label(__('admin.fields.loyalty_points'))->sortable()->toggleable(),
             Tables\Columns\IconColumn::make('push_notifications_enabled')->label(__('admin.fields.push_notifications'))->boolean()->toggleable(isToggledHiddenByDefault: true),
-            Tables\Columns\TextColumn::make('latitude')->label(__('admin.fields.latitude'))->toggleable(isToggledHiddenByDefault: true),
-            Tables\Columns\TextColumn::make('longitude')->label(__('admin.fields.longitude'))->toggleable(isToggledHiddenByDefault: true),
-            Tables\Columns\TextColumn::make('h3_index')->label(__('admin.fields.h3_index'))->toggleable(isToggledHiddenByDefault: true),
+            Tables\Columns\TextColumn::make('latitude')->hidden()->label(__('admin.fields.latitude'))->toggleable(isToggledHiddenByDefault: true),
+            Tables\Columns\TextColumn::make('longitude')->hidden()->label(__('admin.fields.longitude'))->toggleable(isToggledHiddenByDefault: true),
+            Tables\Columns\TextColumn::make('h3_index')->hidden()->label(__('admin.fields.h3_index'))->toggleable(isToggledHiddenByDefault: true),
             Tables\Columns\TextColumn::make('last_login_at')->label(__('admin.fields.last_login_at'))->dateTime()->sortable()->toggleable(),
             Tables\Columns\TextColumn::make('created_at')->label(__('admin.fields.created_at'))->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
         ];
