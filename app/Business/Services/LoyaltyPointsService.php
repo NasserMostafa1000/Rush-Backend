@@ -137,9 +137,15 @@ class LoyaltyPointsService
 
         $info = $this->loyalty->info();
         if (! $invitee->invite_qualified_at) {
+            // Anti-abuse: an invite made from the inviter's own phone never counts.
+            if ($this->sharesDevice($invitee->id, (int) $invitee->invited_by_user_id)) {
+                return;
+            }
+            // Only real orders count: delivered, and not delivered by the inviter.
             $completed = Order::query()
                 ->where('user_id', $invitee->id)
                 ->where('status_id', OrderStatus::DELIVERED)
+                ->where(fn ($q) => $q->whereNull('driver_id')->orWhere('driver_id', '!=', $invitee->invited_by_user_id))
                 ->count();
             if ($completed < max(1, $info['min_completed_orders_for_invite'])) {
                 return;
@@ -186,6 +192,13 @@ class LoyaltyPointsService
         if ($earned > 0) {
             $this->notifyEarned(User::query()->findOrFail($inviterId), $earned);
         }
+    }
+
+    private function sharesDevice(int $a, int $b): bool
+    {
+        return \App\Data\Models\UserDeviceToken::query()->where('user_id', $a)
+            ->whereIn('token', \App\Data\Models\UserDeviceToken::query()->where('user_id', $b)->select('token'))
+            ->exists();
     }
 
     private function pendingInvites(int $inviterId): Builder

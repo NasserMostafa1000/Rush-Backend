@@ -54,6 +54,7 @@ class PlatformSettings extends Page implements HasForms
             'offer_timeout_minutes' => AppSetting::intValue('order.offer_timeout_minutes', 15),
             'offer_renotify_minutes' => AppSetting::intValue('order.offer_renotify_minutes', 5),
             'offer_expand_step_meters' => AppSetting::intValue('order.offer_expand_step_meters', 5000),
+            'max_offer_radius_meters' => AppSetting::intValue('order.max_offer_radius_meters', 20000),
             'offer_expand_interval_seconds' => AppSetting::intValue('order.offer_expand_interval_seconds', 30),
             'arrival_geofence_meters' => AppSetting::intValue('order.arrival_geofence_meters', 500),
             'dropoff_wait_minutes' => AppSetting::intValue('order.dropoff_wait_minutes', 15),
@@ -166,6 +167,16 @@ class PlatformSettings extends Page implements HasForms
                                 'Meters added to the offer search radius each expand tick (default 5000).',
                                 'أمتار تُضاف لنصف قطر البحث عن السائقين في كل توسيع (افتراضي 5000).'
                             ),
+                        Forms\Components\TextInput::make('max_offer_radius_meters')
+                            ->label(__('admin.fields.max_offer_radius_meters'))
+                            ->numeric()
+                            ->required()
+                            ->minValue(5000)
+                            ->maxValue(100000)
+                            ->rushHelp(
+                                'Offers never search further than this (meters, default 20000).',
+                                'أقصى مسافة للبحث عن سائقين بالمتر (افتراضي 20000).'
+                            ),
                         Forms\Components\TextInput::make('offer_expand_interval_seconds')
                             ->label(__('admin.fields.offer_expand_interval_seconds'))
                             ->numeric()
@@ -251,6 +262,7 @@ class PlatformSettings extends Page implements HasForms
         AppSetting::setValue('order.offer_timeout_minutes', (string) (int) $state['offer_timeout_minutes']);
         AppSetting::setValue('order.offer_renotify_minutes', (string) (int) $state['offer_renotify_minutes']);
         AppSetting::setValue('order.offer_expand_step_meters', (string) (int) $state['offer_expand_step_meters']);
+        AppSetting::setValue('order.max_offer_radius_meters', (string) (int) $state['max_offer_radius_meters']);
         AppSetting::setValue('order.offer_expand_interval_seconds', (string) (int) $state['offer_expand_interval_seconds']);
         AppSetting::setValue('order.arrival_geofence_meters', (string) (int) $state['arrival_geofence_meters']);
         AppSetting::setValue('order.dropoff_wait_minutes', (string) (int) $state['dropoff_wait_minutes']);
