@@ -157,6 +157,7 @@ return [
         'dropoff_wait_minutes' => 'Dropoff wait before cancel (minutes)',
         'app_commission_aed' => 'App commission (AED)',
         'min_order_fee' => 'Minimum order fee (AED)',
+        'rush_fee_aed' => 'Rush In Minutes fee (AED)',
         'legal_audience' => 'App audience',
         'legal_doc' => 'Document',
         'legal_terms' => 'Terms of service',

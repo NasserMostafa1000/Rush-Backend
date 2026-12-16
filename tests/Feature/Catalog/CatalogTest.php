@@ -55,6 +55,6 @@ class CatalogTest extends TestCase
             'rushing_time_price' => 28,
         ])->assertOk()
             ->assertJsonPath('service.standard_price', '18.50')
-            ->assertJsonPath('service.rushing_time_price', '28.00');
+            ->assertJsonPath('service.rushing_time_price', '18.50');
     }
 }

@@ -59,6 +59,7 @@ class PlatformSettings extends Page implements HasForms
             'dropoff_wait_minutes' => AppSetting::intValue('order.dropoff_wait_minutes', 15),
             'app_commission_aed' => AppSetting::getValue('order.app_commission_aed') ?? '5',
             'min_order_fee' => AppSetting::getValue('order.min_order_fee') ?? '0',
+            'rush_fee_aed' => AppSetting::getValue('order.rush_fee_aed') ?? '0',
         ]);
     }
 
@@ -215,6 +216,16 @@ class PlatformSettings extends Page implements HasForms
                                 'Fixed AED added to every order on top of the per-km price. Example: 20 + (2 km × 10) = 40, plus the app commission. 0 turns it off.',
                                 'مبلغ ثابت بالدرهم يُضاف لكل طلب فوق سعر الكيلومترات. مثال: 20 + (2 كم × 10) = 40، وتُضاف عمولة التطبيق. 0 يلغيه.'
                             ),
+                        Forms\Components\TextInput::make('rush_fee_aed')
+                            ->label(__('admin.fields.rush_fee_aed'))
+                            ->numeric()
+                            ->required()
+                            ->minValue(0)
+                            ->validationAttribute(__('admin.fields.rush_fee_aed'))
+                            ->rushHelp(
+                                'Flat AED added to Rush In Minutes orders. It goes to the app and is deducted from the driver earnings, like the commission. 0 turns it off.',
+                                'مبلغ ثابت بالدرهم يُضاف لطلبات Rush In Minutes. يذهب للتطبيق ويُخصم من أرباح السائق مثل العمولة. 0 يلغيه.'
+                            ),
                     ])
                     ->columns(2),
             ])
@@ -245,6 +256,7 @@ class PlatformSettings extends Page implements HasForms
         AppSetting::setValue('order.dropoff_wait_minutes', (string) (int) $state['dropoff_wait_minutes']);
         AppSetting::setValue('order.app_commission_aed', (string) round((float) $state['app_commission_aed'], 2));
         AppSetting::setValue('order.min_order_fee', (string) round((float) $state['min_order_fee'], 2));
+        AppSetting::setValue('order.rush_fee_aed', (string) round((float) $state['rush_fee_aed'], 2));
         // The apps read both fees from the services catalog.
         app(\App\Business\Cache\SmartCache::class)->forget(\App\Business\Cache\SmartCache::CATALOG_SERVICES);
 

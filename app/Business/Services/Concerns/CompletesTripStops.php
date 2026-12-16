@@ -355,8 +355,8 @@ trait CompletesTripStops
         $order->forceFill(array_filter([
             'delivered_at' => now('UTC'),
             // Snapshot admin-configured earning at delivery time (dashboard rate).
-            // Driver net = order total − tip − app commission; tip is reported separately.
-            'driver_earning_amount' => round((float) $order->total - (float) ($order->tip_amount ?? 0) - (float) ($order->app_commission ?? TripRules::appCommission()), 2),
+            // Driver net = order total − tip − app commission − rush fee; tip is reported separately.
+            'driver_earning_amount' => round((float) $order->total - (float) ($order->tip_amount ?? 0) - (float) ($order->app_commission ?? TripRules::appCommission()) - (float) ($order->rush_fee ?? 0), 2),
             'delivery_proof_path' => $proofPath,
         ], fn ($value) => $value !== null))->save();
 

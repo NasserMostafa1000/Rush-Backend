@@ -51,6 +51,14 @@ final class TripRules
         return $raw === null || $raw === '' ? 0.0 : max(0.0, round((float) $raw, 2));
     }
 
+    /** Flat Rush In Minutes surcharge (dashboard). Kept by the app, deducted from the driver. */
+    public static function rushFee(): float
+    {
+        $raw = AppSetting::getValue('order.rush_fee_aed');
+
+        return $raw === null || $raw === '' ? 0.0 : max(0.0, round((float) $raw, 2));
+    }
+
     public static function appCommission(): float
     {
         $raw = AppSetting::getValue('order.app_commission_aed');
@@ -74,10 +82,8 @@ final class TripRules
             return 0.0;
         }
 
-        $speed = strtolower((string) ($order->details->first()?->deliverySpeed?->code ?? 'standard'));
-        $rate = $speed === 'rush'
-            ? (float) ($service->rushing_time_price ?? $service->standard_price ?? 0)
-            : (float) ($service->standard_price ?? 0);
+        // Rush In Minutes is a flat fee (rushFee), not a different km rate.
+        $rate = (float) ($service->standard_price ?? 0);
 
         return round($rate, 2);
     }

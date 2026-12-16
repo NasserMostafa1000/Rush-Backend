@@ -75,6 +75,10 @@ class OrderApiPresenter
             'distance_fee' => $order->distance_fee !== null ? (string) $order->distance_fee : null,
             'vehicle_fee' => $order->vehicle_fee !== null ? (string) $order->vehicle_fee : null,
             'app_commission' => $order->app_commission !== null ? (string) $order->app_commission : null,
+            'rush_fee' => (string) ($order->rush_fee ?? 0),
+            // What the driver will net if this order is delivered: total paid by the
+            // customer − tip − app commission − rush fee (tip is paid on top).
+            'expected_driver_earning' => (string) max(0.0, round((float) $order->total - (float) ($order->tip_amount ?? 0) - (float) ($order->app_commission ?? \App\Business\Support\TripRules::appCommission()) - (float) ($order->rush_fee ?? 0), 2)),
             'location_change_fee' => $order->location_change_fee !== null ? (string) $order->location_change_fee : null,
             'location_change_km' => $order->location_change_km !== null ? (string) $order->location_change_km : null,
             'return_distance_km' => $order->return_distance_km !== null ? (string) $order->return_distance_km : null,

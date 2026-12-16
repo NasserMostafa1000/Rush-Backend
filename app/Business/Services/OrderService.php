@@ -79,6 +79,7 @@ class OrderService
         $distance = isset($payload['distance_km']) ? (float) $payload['distance_km'] : null;
         [$distance, $subtotal, $payload] = $this->verifyRoadDistance($serviceId, $payload, $details, $subtotal, $distance);
         [$subtotal, $payload] = $this->applyMinOrderFee($payload, $subtotal);
+        [$subtotal, $payload] = $this->applyRushFee($payload, $details, $subtotal);
 
         $promoResult = $this->promos->resolveForUser($payload['promo_code'] ?? null, $user, $subtotal);
         $discount = (float) $promoResult['discount'];
@@ -131,6 +132,7 @@ class OrderService
                 'distance_fee' => $pricing['distance_fee'],
                 'vehicle_fee' => $pricing['vehicle_fee'],
                 'app_commission' => $pricing['app_commission'],
+            'rush_fee' => $payload['rush_fee'] ?? 0,
                 'pricing_breakdown' => $pricing['pricing_breakdown'],
                 'estimated_pickup_minutes' => $payload['estimated_pickup_minutes'] ?? null,
                 'estimated_delivery_minutes' => $payload['estimated_delivery_minutes'] ?? null,
@@ -319,6 +321,26 @@ class OrderService
      * @param  array<string, mixed>  $payload
      * @return array{0: float, 1: array<string, mixed>}
      */
+    /**
+     * Flat Rush In Minutes fee from the dashboard. It goes to the app and is
+     * deducted from the driver. New apps send `rush_fee` (already in their
+     * subtotal); older apps do not, so the server adds it.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<int, mixed>  $details
+     * @return array{0: float, 1: array<string, mixed>}
+     */
+    private function applyRushFee(array $payload, array $details, float $subtotal): array
+    {
+        $first = is_array($details[0] ?? null) ? $details[0] : [];
+        $isRush = strtolower((string) ($first['delivery_speed'] ?? 'standard')) === 'rush';
+        $fee = $isRush ? TripRules::rushFee() : 0.0;
+        $sent = isset($payload['rush_fee']) ? (float) $payload['rush_fee'] : 0.0;
+        $payload['rush_fee'] = $fee;
+
+        return [max(0.0, round($subtotal + $fee - $sent, 2)), $payload];
+    }
+
     private function applyMinOrderFee(array $payload, float $subtotal): array
     {
         $fee = TripRules::minOrderFee();
@@ -350,12 +372,8 @@ class OrderService
         }
         $perKm = 0.0;
         if ($service) {
-            $perKm = $speed === 'rush'
-                ? (float) ($service->rushing_time_price ?? $service->standard_price ?? 0)
-                : (float) ($service->standard_price ?? 0);
-        }
-        if (isset($payload['per_km_rate'])) {
-            $perKm = (float) $payload['per_km_rate'];
+            // Rush In Minutes is a flat fee (rush_fee), billed on the standard km rate.
+            $perKm = (float) ($service->standard_price ?? 0);
         }
 
         $distanceFee = isset($payload['distance_fee'])
@@ -373,6 +391,8 @@ class OrderService
             'distance_fee' => $distanceFee,
             'vehicle_fee' => $vehicleFee,
             'app_commission' => round($commission, 2),
+            'rush_fee' => round((float) ($payload['rush_fee'] ?? 0), 2),
+            'delivery_speed' => $speed,
             'subtotal' => round($subtotal, 2),
         ];
 

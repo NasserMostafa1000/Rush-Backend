@@ -146,7 +146,10 @@ class CatalogService
             },
             'name' => $s->service_name,
             'standard_price' => $s->standard_price !== null ? (string) $s->standard_price : null,
-            'rushing_time_price' => $s->rushing_time_price !== null ? (string) $s->rushing_time_price : null,
+            // Rush is a flat fee now; old apps read this as the rush km rate, so it
+            // mirrors the standard rate and the server adds rush_fee on top.
+            'rushing_time_price' => $s->standard_price !== null ? (string) $s->standard_price : null,
+            'rush_fee' => (string) \App\Business\Support\TripRules::rushFee(),
             // Fixed fee added to every order + platform fee (dashboard settings).
             'min_order_fee' => (string) \App\Business\Support\TripRules::minOrderFee(),
             'app_commission' => (string) \App\Business\Support\TripRules::appCommission(),

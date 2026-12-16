@@ -25,14 +25,16 @@ class DriverWalletService
      * Settle a delivered order with the app commission (default AED 5):
      * - cash: the driver keeps the cash, the wallet is debited the commission
      *   (may go negative = driver owes the app);
-     * - online: the wallet is credited order total − commission.
+     * - online: the wallet is credited order total − commission − rush fee.
+ * Rush In Minutes fee (if any) is kept by the app like the commission.
      */
     public function creditDelivery(User $driver, Order $order): void
     {
         $total = (float) ($order->total ?? 0);
         $commission = (float) ($order->app_commission ?? TripRules::appCommission());
+        $rushFee = (float) ($order->rush_fee ?? 0);
 
-        DB::transaction(function () use ($driver, $order, $total, $commission) {
+        DB::transaction(function () use ($driver, $order, $total, $commission, $rushFee) {
             $wallet = DriverWallet::query()->where('user_id', $driver->id)->lockForUpdate()->first();
             if (! $wallet) {
                 $wallet = $this->ensureWallet($driver);
@@ -43,12 +45,15 @@ class DriverWalletService
                 if ($commission > 0) {
                     $this->debitLocked($wallet, $commission, 'app_commission', $order->id, 'App commission (cash order)');
                 }
+                if ($rushFee > 0) {
+                    $this->debitLocked($wallet, $rushFee, 'rush_fee', $order->id, 'Rush In Minutes fee (cash order)');
+                }
 
                 return;
             }
-            $net = round($total - $commission, 2);
+            $net = round($total - $commission - $rushFee, 2);
             if ($net > 0) {
-                $this->creditLocked($wallet, $net, 'delivery_earning', $order->id, 'Order total minus app commission');
+                $this->creditLocked($wallet, $net, 'delivery_earning', $order->id, 'Order total minus app commission and rush fee');
             } elseif ($net < 0) {
                 $this->debitLocked($wallet, -$net, 'app_commission', $order->id, 'App commission');
             }

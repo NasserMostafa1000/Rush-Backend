@@ -199,7 +199,8 @@ final class CustomerServiceTools extends ToolGroup
         $km = round($route['meters'] / 1000, 2);
         $rush = ($a['speed'] ?? 'standard') === 'rush';
         $service = Service::query()->find(Service::SEND_A_PACKAGE);
-        $perKm = (float) ($rush ? ($service?->rushing_time_price ?? $service?->standard_price) : $service?->standard_price);
+        $perKm = (float) ($service?->standard_price ?? 0);
+        $rushFee = $rush ? TripRules::rushFee() : 0.0;
         $vehicle = ServiceTransportation::query()->where('code', strtolower((string) ($a['vehicle'] ?? 'motorcycle')))->first();
 
         $min = TripRules::minOrderFee();
@@ -215,8 +216,9 @@ final class CustomerServiceTools extends ToolGroup
             'min_order_fee' => $min,
             'distance_fee' => $distanceFee,
             'vehicle_surcharge' => $vehicleFee,
+            'rush_fee' => $rushFee,
             'app_commission' => $commission,
-            'total_aed' => round($min + $distanceFee + $vehicleFee + $commission, 2),
+            'total_aed' => round($min + $distanceFee + $vehicleFee + $commission + $rushFee, 2),
             'note' => 'Estimate. The final price is shown in the app before the customer confirms.',
         ];
     }
