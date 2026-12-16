@@ -167,7 +167,7 @@ class StripePaymentGateway
             'customer' => $customerId,
             // Customer agreed in the app that this card may be charged later.
             'usage' => 'off_session',
-            'payment_method_types' => ['card'],
+            'automatic_payment_methods' => ['enabled' => true, 'allow_redirects' => 'never'],
             'metadata' => ['user_id' => $userRef],
         ]);
 
@@ -276,7 +276,7 @@ class StripePaymentGateway
                 'currency' => strtolower($currency),
                 'customer' => $customerId,
                 'payment_method' => $paymentMethodId,
-                'payment_method_types' => ['card'],
+                'automatic_payment_methods' => ['enabled' => true, 'allow_redirects' => 'never'],
                 'confirm' => true,
                 'metadata' => $metadata,
             ], ['idempotency_key' => $idempotencyKey]);
