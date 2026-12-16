@@ -24,10 +24,11 @@ class AccountController extends Controller
     {
         $data = $request->validate([
             'otp_token' => ['nullable', 'string'],
+            'password' => ['nullable', 'string', 'max:191'],
             'reason' => ['nullable', 'string', 'max:500'],
             'confirm' => ['accepted'],
         ]);
-        $this->accounts->delete($request->user(), $data['otp_token'] ?? null, $data['reason'] ?? null);
+        $this->accounts->delete($request->user(), $data['otp_token'] ?? null, $data['reason'] ?? null, $data['password'] ?? null);
 
         return response()->json(['ok' => true]);
     }

@@ -56,6 +56,17 @@ class AccountDeletionRecoveryTest extends TestCase
         $this->assertNotSame($user->public_id, $again['user']['id'] ?? null);
     }
 
+    public function test_account_with_password_needs_it_to_delete(): void
+    {
+        $reg = $this->register('971501110008');
+        User::query()->where('phone', '971501110008')->first()->forceFill(['password' => 'secret-pass-1'])->save();
+        $this->withToken($reg['token'])->getJson('/api/v1/auth/account/deletion-summary')->assertJsonPath('summary.needs_password', true);
+        $this->withToken($reg['token'])->postJson('/api/v1/auth/account/delete', ['confirm' => true, 'password' => 'wrong'])
+            ->assertStatus(422)->assertJsonPath('code', 'password_invalid');
+        $this->withToken($reg['token'])->postJson('/api/v1/auth/account/delete', ['confirm' => true, 'password' => 'secret-pass-1'])->assertOk();
+        $this->assertNull(User::query()->where('phone', '971501110008')->first());
+    }
+
     public function test_delete_requires_explicit_confirmation(): void
     {
         $reg = $this->register('971501110002');

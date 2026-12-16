@@ -66,6 +66,7 @@ class AccountService
             'saved_addresses' => $user->savedAddresses()->count(),
             'saved_cards' => $user->savedCards()->count(),
             'orders' => Order::query()->where('user_id', $user->id)->count(),
+            'needs_password' => (bool) $user->password,
             'can_delete' => $blockers === [],
             'blockers' => $blockers,
         ];
@@ -75,9 +76,16 @@ class AccountService
      * Soft-deletes after a fresh SMS code to the account's own phone.
      * Tokens are revoked, the driver goes offline, identifiers are freed.
      */
-    public function delete(User $user, ?string $otpToken, ?string $reason): void
+    public function delete(User $user, ?string $otpToken, ?string $reason, ?string $password = null): void
     {
-        $this->assertPhoneOtp((string) $user->phone, $otpToken);
+        // Password when the account has one, otherwise a fresh SMS code to its phone.
+        if ($user->password) {
+            if ($password === null || ! \Illuminate\Support\Facades\Hash::check($password, $user->password)) {
+                throw ApiException::make('password_invalid', app()->getLocale() === 'ar' ? 'كلمة المرور غير صحيحة.' : 'The password is incorrect.', 422);
+            }
+        } else {
+            $this->assertPhoneOtp((string) $user->phone, $otpToken);
+        }
 
         $summary = $this->deletionSummary($user);
         if (! $summary['can_delete']) {
