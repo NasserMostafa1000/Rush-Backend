@@ -28,6 +28,16 @@ class LoyaltyController extends Controller
         return response()->json($points->history($request->user(), (int) ($data['per_page'] ?? 20)));
     }
 
+    /** Customer: convert loyalty points to AED in the balance. */
+    public function redeem(Request $request, LoyaltyPointsService $points)
+    {
+        $data = $request->validate(['points' => ['nullable', 'integer', 'min:1']]);
+
+        return response()->json(
+            $points->redeemToWallet($request->user(), isset($data['points']) ? (int) $data['points'] : null),
+        );
+    }
+
     public function update(Request $request)
     {
         $data = $request->validate([

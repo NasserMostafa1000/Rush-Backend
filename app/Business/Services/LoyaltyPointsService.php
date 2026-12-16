@@ -2,6 +2,7 @@
 
 namespace App\Business\Services;
 
+use App\Business\Exceptions\ApiException;
 use App\Data\Models\LoyaltyTransaction;
 use App\Data\Models\Order;
 use App\Data\Models\OrderStatus;
@@ -25,6 +26,41 @@ class LoyaltyPointsService
     public function onOrderDelivered(User $customer): void
     {
         $this->rewardInviter($customer);
+    }
+
+    /**
+     * Turns points into AED in the customer balance at the admin rate
+     * (loyalty.aed_per_point). Points come only from invite rewards.
+     *
+     * @return array{points: int, amount: float, balance: int, wallet: array}
+     */
+    public function redeemToWallet(User $user, ?int $requested = null): array
+    {
+        return DB::transaction(function () use ($user, $requested) {
+            $owner = User::query()->lockForUpdate()->findOrFail($user->id);
+            $available = (int) $owner->loyalty_points;
+            $points = $requested === null ? $available : min($requested, $available);
+            if ($points <= 0) {
+                throw ApiException::make('no_points', 'You have no points to redeem.', 422);
+            }
+            $amount = $this->loyalty->aedForPoints($points);
+            if ($amount <= 0) {
+                throw ApiException::make('points_too_few', 'Not enough points for any amount yet.', 422);
+            }
+
+            $balance = $available - $points;
+            $owner->forceFill(['loyalty_points' => $balance])->saveQuietly();
+            self::record($owner->id, LoyaltyTransaction::REDEEMED, -$points, $balance);
+            $wallet = app(DriverWalletService::class)->creditCustomer(
+                $owner,
+                $amount,
+                'loyalty_redeem',
+                "Redeemed {$points} loyalty points",
+            );
+            $user->loyalty_points = $balance;
+
+            return ['points' => $points, 'amount' => $amount, 'balance' => $balance, 'wallet' => $wallet];
+        });
     }
 
     /** Deducts points used on an order. */

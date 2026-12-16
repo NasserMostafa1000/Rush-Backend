@@ -270,6 +270,16 @@ class DriverWalletService
         ];
     }
 
+    /** Adds money to a customer balance inside the caller's transaction. */
+    public function creditCustomer(User $user, float $amount, string $category, string $note): array
+    {
+        $this->ensureWallet($user);
+        $wallet = DriverWallet::query()->where('user_id', $user->id)->lockForUpdate()->firstOrFail();
+        $this->creditLocked($wallet, round($amount, 2), $category, null, $note);
+
+        return $this->presentWallet($wallet->fresh());
+    }
+
     private function creditLocked(DriverWallet $wallet, float $amount, string $category, ?string $orderId, string $note): void
     {
         $newBalance = round((float) $wallet->balance + $amount, 2);

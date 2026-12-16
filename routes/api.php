@@ -84,6 +84,7 @@ Route::prefix('v1')->group(function () {
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/loyalty/history', [LoyaltyController::class, 'history']);
+        Route::post('/loyalty/redeem', [LoyaltyController::class, 'redeem'])->middleware('throttle:10,1');
 
         // Customer balance (goods value collected by drivers on their behalf).
         Route::get('/wallet', [DriverWalletController::class, 'show']);
