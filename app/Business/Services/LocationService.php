@@ -32,6 +32,14 @@ class LocationService
             throw ApiException::make('location_invalid', 'Could not compute H3 index for this location.', 422);
         }
 
+        // Drivers ping every second for a smooth map. Persist only every
+        // few seconds or after real movement; the live map still gets each ping.
+        if ($user->isDriver() && $this->recentlySaved($user, $latitude, $longitude)) {
+            $this->broadcastThrottledLocation($user, $latitude, $longitude);
+
+            return $this->present($user);
+        }
+
         $user->forceFill([
             'latitude' => $latitude,
             'longitude' => $longitude,
@@ -60,6 +68,22 @@ class LocationService
         // The model already holds the saved values (decimal:7 casts give the same
         // strings a re-read would), so skip the extra SELECT per GPS ping.
         return $this->present($user);
+    }
+
+    public const PERSIST_EVERY_SECONDS = 10;
+
+    public const PERSIST_MOVE_METERS = 30;
+
+    private function recentlySaved(User $user, float $lat, float $lng): bool
+    {
+        if ($user->location_updated_at === null || $user->latitude === null || $user->longitude === null) {
+            return false;
+        }
+        if ($user->location_updated_at->lt(now()->subSeconds(self::PERSIST_EVERY_SECONDS))) {
+            return false;
+        }
+
+        return $this->h3->distanceMeters((float) $user->latitude, (float) $user->longitude, $lat, $lng) < self::PERSIST_MOVE_METERS;
     }
 
     /**

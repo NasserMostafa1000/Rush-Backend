@@ -82,8 +82,13 @@ class ProcessAwaitingDriverOffers extends Command
             $lastExpand = $order->offer_radius_expanded_at ?? $startsAt;
             $shouldExpand = $lastExpand->copy()->addSeconds($expandInterval)->lte($now);
 
+            // Stop growing at the max radius; keep re-notifying inside it.
+            if ($shouldExpand && $radius >= TripRules::maxOfferRadiusMeters()) {
+                $shouldExpand = false;
+            }
+
             if ($shouldExpand) {
-                $radius += $expandStep;
+                $radius = min($radius + $expandStep, TripRules::maxOfferRadiusMeters());
                 $order->forceFill([
                     'offer_search_radius_m' => $radius,
                     'offer_radius_expanded_at' => $now,

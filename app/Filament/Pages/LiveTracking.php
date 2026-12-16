@@ -190,7 +190,18 @@ class LiveTracking extends Page
             return null;
         }
 
-        $road = app(RoadDistanceService::class)->route($points, $twoWheeler);
+        // Re-ask Google at most every 2 minutes per order, or after the driver
+        // moved ~300 m, so an open map does not bill a route every 15 s.
+        $key = 'live:route:'.$order->id;
+        $cached = \Illuminate\Support\Facades\Cache::get($key);
+        if (is_array($cached) && count($cached['points']) === count($points)
+            && abs($cached['points'][0][0] - $points[0][0]) < 0.003
+            && abs($cached['points'][0][1] - $points[0][1]) < 0.003) {
+            $road = $cached['road'];
+        } else {
+            $road = app(RoadDistanceService::class)->route($points, $twoWheeler);
+            \Illuminate\Support\Facades\Cache::put($key, ['points' => $points, 'road' => $road], now()->addMinutes(2));
+        }
 
         return [
             'polyline' => $road['polyline'] ?? null,

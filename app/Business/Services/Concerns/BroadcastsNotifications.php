@@ -105,6 +105,7 @@ trait BroadcastsNotifications
                 ?? (int) ($order->offer_search_radius_m ?: 0)
                 ?: $this->h3->radiusMeters()
         );
+        $radius = min($radius, TripRules::maxOfferRadiusMeters());
 
         $transportationIds = $order->details
             ->pluck('transportation_id')
@@ -156,6 +157,7 @@ trait BroadcastsNotifications
                 $q->where('is_current', true)
                     ->whereIn('service_transportation_id', $transportationIds);
             })
+            ->with(['driverVehicles' => fn ($q) => $q->where('is_current', true)->with('transportation')])
             ->get();
 
         $drivers = $drivers->filter(fn (User $d) => $order->details->contains(
@@ -185,10 +187,7 @@ trait BroadcastsNotifications
                 (float) $driver->longitude,
             );
 
-            $vehicle = DriverVehicle::query()
-                ->where('user_id', $driver->id)
-                ->where('is_current', true)
-                ->first();
+            $vehicle = $driver->driverVehicles->first();
 
             $offerData = [
                 'type' => 'new_order_offer',

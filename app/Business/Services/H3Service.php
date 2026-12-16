@@ -72,7 +72,7 @@ class H3Service
             return [];
         }
 
-        return Cache::rememberForever("h3:disk:{$origin}:{$k}", fn () => $this->diskAround($origin, $k));
+        return Cache::remember("h3:disk:{$origin}:{$k}", now()->addDays(7), fn () => $this->diskAround($origin, $k));
     }
 
     /** @return list<string> */

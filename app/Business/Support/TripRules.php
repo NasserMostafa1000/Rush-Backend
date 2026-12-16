@@ -17,6 +17,9 @@ final class TripRules
 
     public const DEFAULT_EXPAND_INTERVAL_SECONDS = 30;
 
+    /** Offers never search further than this (global apps cap around 15–25 km). */
+    public const DEFAULT_MAX_OFFER_RADIUS_M = 20000;
+
     public const DEFAULT_ARRIVAL_GEOFENCE_M = 500;
 
     public const DEFAULT_DROPOFF_WAIT_MINUTES = 15;
@@ -26,6 +29,11 @@ final class TripRules
     public static function offerExpandStepMeters(): int
     {
         return max(1000, AppSetting::intValue('order.offer_expand_step_meters', self::DEFAULT_EXPAND_STEP_M));
+    }
+
+    public static function maxOfferRadiusMeters(): int
+    {
+        return max(self::DEFAULT_OFFER_RADIUS_M, AppSetting::intValue('order.max_offer_radius_meters', self::DEFAULT_MAX_OFFER_RADIUS_M));
     }
 
     public static function offerExpandIntervalSeconds(): int
