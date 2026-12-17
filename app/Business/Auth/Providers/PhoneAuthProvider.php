@@ -30,6 +30,7 @@ class PhoneAuthProvider implements AuthProviderInterface
             throw ApiException::make('user_type_invalid', 'user_type must be personal, store, or driver.', 422);
         }
 
+        User::assertIdentityNotDeleted($phone);
         $this->assertOtpIfRequired($phone, $request->token);
 
         if (User::query()->where('phone', $phone)->exists()) {
@@ -59,6 +60,7 @@ class PhoneAuthProvider implements AuthProviderInterface
         // Existence before OTP so clients can detect missing accounts without a code.
         $user = User::query()->where('phone', $phone)->first();
         if (! $user) {
+            User::assertIdentityNotDeleted($phone);
             throw ApiException::make('account_not_found', 'No account found for this phone. Register first.', 404);
         }
         if (in_array($request->userType, ['personal', 'store', 'driver'], true)

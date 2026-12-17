@@ -286,6 +286,7 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
      */
     private function createUser(array $identity, string $column, string $roleCode, AuthRequest $request, string $phone): User
     {
+        User::assertIdentityNotDeleted($phone, $identity['email'] ?? null);
         if (! empty($identity['email'])) {
             $emailOwner = User::query()->whereRaw('LOWER(email) = ?', [strtolower($identity['email'])])->first();
             if ($emailOwner) {

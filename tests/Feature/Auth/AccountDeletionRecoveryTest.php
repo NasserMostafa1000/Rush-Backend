@@ -28,7 +28,7 @@ class AccountDeletionRecoveryTest extends TestCase
         ])->assertCreated()->json();
     }
 
-    public function test_delete_is_soft_frees_the_phone_and_login_no_longer_finds_it(): void
+    public function test_delete_is_soft_and_the_number_can_never_be_used_again(): void
     {
         $reg = $this->register('971501110001');
         $token = $reg['token'];
@@ -49,11 +49,13 @@ class AccountDeletionRecoveryTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withToken($token)->getJson('/api/v1/auth/me')->assertUnauthorized();
         $this->postJson('/api/v1/auth/login', ['login_provider_name' => 'phone', 'phone' => '971501110001'])
-            ->assertNotFound();
+            ->assertStatus(403)->assertJsonPath('code', 'account_deleted');
 
-        // The number can sign up again as a brand-new account.
-        $again = $this->register('971501110001');
-        $this->assertNotSame($user->public_id, $again['user']['id'] ?? null);
+        // The number can never open a new account.
+        $this->postJson('/api/v1/auth/register', [
+            'login_provider_name' => 'phone', 'phone' => '971501110001', 'name' => 'Again', 'user_type' => 'personal',
+        ])->assertStatus(403);
+        $this->assertSame(1, User::withTrashed()->where('deleted_identity->phone', '971501110001')->count());
     }
 
     public function test_account_with_password_needs_it_to_delete(): void
@@ -210,5 +212,40 @@ class AccountDeletionRecoveryTest extends TestCase
         ])->assertCreated()->assertJsonPath('request.status', 'approved');
 
         $this->assertSame('971501110041', $driver->fresh()->phone);
+    }
+    public function test_driver_polls_identity_request_status_with_its_secret(): void
+    {
+        Storage::fake(config('filesystems.default'));
+        Mail::fake();
+        $this->register('971501110050', 'driver');
+
+        $this->post('/api/v1/auth/recovery', [
+            'old_phone' => '0501110050', 'new_phone' => '0501110051', 'method' => 'identity',
+            'emirates_id' => '784199012345671',
+            'id_front' => UploadedFile::fake()->image('id.jpg'),
+            'selfie' => UploadedFile::fake()->image('selfie.jpg'),
+        ], ['Accept' => 'application/json'])->assertStatus(422)->assertJsonPath('code', 'recovery_email_required');
+
+        $res = $this->post('/api/v1/auth/recovery', [
+            'old_phone' => '0501110050', 'new_phone' => '0501110051', 'method' => 'identity',
+            'emirates_id' => '784199012345671', 'contact_email' => 'd50@example.com',
+            'id_front' => UploadedFile::fake()->image('id.jpg'),
+            'selfie' => UploadedFile::fake()->image('selfie.jpg'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $id = $res->json('request.id');
+        $secret = $res->json('request.status_token');
+        $this->assertNotEmpty($secret);
+
+        $this->postJson('/api/v1/auth/recovery/status', ['id' => $id, 'status_token' => 'wrong'])->assertNotFound();
+        $this->postJson('/api/v1/auth/recovery/status', ['id' => $id, 'status_token' => $secret])
+            ->assertOk()->assertJsonPath('request.status', 'pending');
+
+        $admin = User::factory()->create(['user_role_id' => UserRole::ADMIN]);
+        app(AccountService::class)->rejectRecovery(AccountRecoveryRequest::query()->findOrFail($id), $admin, 'ID photo is blurry');
+
+        $this->postJson('/api/v1/auth/recovery/status', ['id' => $id, 'status_token' => $secret])
+            ->assertOk()
+            ->assertJsonPath('request.status', 'rejected')
+            ->assertJsonPath('request.admin_note', 'ID photo is blurry');
     }
 }

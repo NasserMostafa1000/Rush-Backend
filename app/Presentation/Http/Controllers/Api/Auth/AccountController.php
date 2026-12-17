@@ -65,6 +65,20 @@ class AccountController extends Controller
         ]);
         $req = $this->accounts->submitRecovery($data, $request->file('id_front'), $request->file('selfie'));
 
-        return response()->json(['request' => ['id' => $req->id, 'status' => $req->status]], 201);
+        return response()->json(['request' => [
+            'id' => $req->id,
+            'status' => $req->status,
+            'status_token' => $req->getAttribute('plain_status_token'),
+        ]], 201);
+    }
+
+    public function recoveryStatus(Request $request)
+    {
+        $data = $request->validate([
+            'id' => ['required', 'integer'],
+            'status_token' => ['required', 'string', 'max:64'],
+        ]);
+
+        return response()->json(['request' => $this->accounts->recoveryStatus((int) $data['id'], $data['status_token'])]);
     }
 }

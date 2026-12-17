@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 /**
  * Account deletion (soft: the row stays for orders, payments and audits, the
@@ -199,6 +200,9 @@ class AccountService
             $this->assertPhoneOtp($emergency, $data['emergency_token'] ?? null);
             $verified = true;
         } else {
+            if (! $user->email && blank($data['contact_email'] ?? null)) {
+                throw ApiException::make('recovery_email_required', app()->getLocale() === 'ar' ? 'أدخل بريدًا إلكترونيًا لنرسل لك قرار المراجعة.' : 'Enter an email so we can send you the review decision.', 422);
+            }
             if ((int) $user->user_role_id !== UserRole::DRIVER) {
                 throw ApiException::make('recovery_method_unavailable', 'This verification method is not available for this account.', 422);
             }
@@ -223,6 +227,7 @@ class AccountService
             'selfie_path' => $paths['selfie_path'],
             'evidence_verified' => $verified,
             'status' => 'pending',
+            'status_token_hash' => hash('sha256', $statusToken = Str::random(40)),
         ]);
 
         if ($verified && in_array($method, AccountRecoveryRequest::INSTANT_METHODS, true)) {
@@ -230,7 +235,29 @@ class AccountService
             $this->mailDecision($req->fresh(), true);
         }
 
-        return $req->fresh();
+        $fresh = $req->fresh();
+        $fresh->setAttribute('plain_status_token', $statusToken);
+
+        return $fresh;
+    }
+
+    /** Status of one request, for the app that filed it (proven by its secret). */
+    public function recoveryStatus(int $id, string $token): array
+    {
+        $req = AccountRecoveryRequest::query()->find($id);
+        if (! $req || ! $req->status_token_hash || ! hash_equals($req->status_token_hash, hash('sha256', $token))) {
+            throw ApiException::make('recovery_not_found', 'Recovery request not found.', 404);
+        }
+
+        return [
+            'id' => $req->id,
+            'status' => $req->status,
+            'method' => $req->method,
+            'new_phone' => $req->new_phone,
+            'admin_note' => $req->status === 'rejected' ? $req->admin_note : null,
+            'created_at' => $req->created_at?->toIso8601String(),
+            'reviewed_at' => $req->reviewed_at?->toIso8601String(),
+        ];
     }
 
     public function approveRecovery(AccountRecoveryRequest $req, User $admin, ?string $note): void

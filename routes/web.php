@@ -60,3 +60,11 @@ Route::get('/receipts/{order}', function (string $order, \Illuminate\Http\Reques
     return response(app(\App\Business\Services\ReceiptService::class)->html(strtoupper($order), (string) $request->query('lang', 'en')))
         ->header('Content-Type', 'text/html; charset=UTF-8');
 })->middleware(['signed:relative', 'throttle:60,1'])->name('receipt.show');
+
+// Live counts for the dashboard bell and sidebar badges (polled by the panel).
+Route::middleware(['web', 'auth', 'throttle:120,1'])
+    ->get('/admin/attention', function () {
+        abort_unless(auth()->user()?->isAdmin(), 403);
+
+        return response()->json(['items' => \App\Filament\Support\AdminAttention::items()]);
+    })->name('admin.attention');

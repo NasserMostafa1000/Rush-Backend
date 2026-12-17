@@ -68,6 +68,10 @@ class AdminPanelProvider extends PanelProvider
                 },
             )
             ->renderHook(
+                PanelsRenderHook::USER_MENU_BEFORE,
+                fn (): string => Blade::render('@include(\'filament.hooks.attention-bell\')'),
+            )
+            ->renderHook(
                 PanelsRenderHook::TOPBAR_START,
                 fn (): string => Blade::render('@include(\'filament.hooks.locale-switcher\')'),
             )

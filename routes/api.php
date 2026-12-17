@@ -52,6 +52,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/recovery/options', [AccountController::class, 'recoveryOptions'])->middleware('throttle:10,1');
         Route::post('/recovery/email-code', [AccountController::class, 'recoveryEmailCode'])->middleware('throttle:5,1');
         Route::post('/recovery', [AccountController::class, 'submitRecovery'])->middleware('throttle:5,1');
+        Route::post('/recovery/status', [AccountController::class, 'recoveryStatus'])->middleware('throttle:30,1');
 
         Route::middleware('auth:sanctum')->group(function () {
             Route::get('/me', [AuthController::class, 'me']);

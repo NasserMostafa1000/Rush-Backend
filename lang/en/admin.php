@@ -359,4 +359,12 @@ return [
         'approved_done' => 'Account moved to the new number',
         'rejected_done' => 'Request rejected',
     ],
+    'attention' => [
+        'title' => 'Needs your attention',
+        'none' => 'Nothing new',
+        'support' => 'Open support tickets',
+        'drivers' => 'Drivers waiting for review',
+        'payouts' => 'Payout requests',
+        'recoveries' => 'Account recovery requests',
+    ],
 ];
