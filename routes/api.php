@@ -17,6 +17,7 @@ use App\Presentation\Http\Controllers\Api\Driver\DriverOrderController;
 use App\Presentation\Http\Controllers\Api\Driver\DriverWalletController;
 use App\Presentation\Http\Controllers\Api\Driver\TransportationController;
 use App\Presentation\Http\Controllers\Api\Legal\LegalContentController;
+use App\Presentation\Http\Controllers\Api\App\AppVersionController;
 use App\Presentation\Http\Controllers\Api\Loyalty\LoyaltyController;
 use App\Presentation\Http\Controllers\Api\Notification\NotificationController;
 use App\Presentation\Http\Controllers\Api\Order\OrderController;
@@ -44,6 +45,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/delivery-preferences', [CatalogController::class, 'deliveryPreferences']);
     Route::get('/delivery-speeds', [CatalogController::class, 'deliverySpeeds']);
     Route::get('/transportations', [TransportationController::class, 'index']);
+    Route::get('/app-version/{app}', [AppVersionController::class, 'show'])->middleware('throttle:60,1');
 
     Route::prefix('auth')->group(function () {
         Route::post('/register', [AuthController::class, 'register']);

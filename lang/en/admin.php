@@ -15,6 +15,7 @@ return [
     ],
 
     'nav' => [
+        'app_versions' => 'App versions & updates',
         'dashboard' => 'Dashboard',
         'users' => 'All users',
         'customers' => 'Customers',
@@ -371,5 +372,17 @@ return [
         'none' => 'No ratings yet',
         'count' => ':n ratings',
         'low_hint' => 'Low rating: gets new orders :min min after the others.',
+    ],
+    'app_versions' => [
+        'app_customer' => 'Customer app',
+        'app_driver' => 'Driver app',
+        'latest_version' => 'Current version',
+        'latest_version_hint' => 'Newest version in the stores. Older apps are invited to update but can still be used.',
+        'min_version' => 'Minimum version allowed',
+        'min_version_hint' => 'Apps older than this are blocked until the user updates.',
+        'android_url' => 'Google Play link',
+        'ios_url' => 'App Store link',
+        'help' => 'Versions are written like 2.4.0. Leave a field empty to turn that check off.',
+        'min_above_latest' => 'The minimum version cannot be higher than the current version.',
     ],
 ];
