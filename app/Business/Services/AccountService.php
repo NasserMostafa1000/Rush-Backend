@@ -16,6 +16,7 @@ use App\Data\Models\UserRole;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 
 /**
@@ -127,10 +128,13 @@ class AccountService
         $user = $this->recoverableUser($oldPhone);
         $profile = DriverProfile::query()->where('user_id', $user->id)->first();
 
+        $isDriver = (int) $user->user_role_id === UserRole::DRIVER;
+
         return [
+            'password' => filled($user->password),
             'email' => $user->email ? $this->maskEmail($user->email) : null,
-            'emergency_phone' => $profile?->emergency_contact_phone ? $this->maskPhone($profile->emergency_contact_phone) : null,
-            'identity' => true,
+            'emergency_phone' => $isDriver && $profile?->emergency_contact_phone ? $this->maskPhone($profile->emergency_contact_phone) : null,
+            'identity' => $isDriver,
             'pending' => AccountRecoveryRequest::query()->where('user_id', $user->id)->where('status', 'pending')->exists(),
         ];
     }
@@ -180,7 +184,10 @@ class AccountService
         $method = $data['method'];
         $verified = false;
         $paths = ['id_front_path' => null, 'selfie_path' => null];
-        if ($method === 'email') {
+        if ($method === 'password') {
+            $this->assertRecoveryPassword($user, $data['password'] ?? null);
+            $verified = true;
+        } elseif ($method === 'email') {
             $this->assertEmailCode($user, $data['email_code'] ?? null);
             $verified = true;
         } elseif ($method === 'emergency_phone') {
@@ -192,6 +199,9 @@ class AccountService
             $this->assertPhoneOtp($emergency, $data['emergency_token'] ?? null);
             $verified = true;
         } else {
+            if ((int) $user->user_role_id !== UserRole::DRIVER) {
+                throw ApiException::make('recovery_method_unavailable', 'This verification method is not available for this account.', 422);
+            }
             if (! $idFront || ! $selfie) {
                 throw ApiException::make('recovery_files_required', 'Emirates ID photo and a live selfie are required.', 422);
             }
@@ -202,7 +212,7 @@ class AccountService
             $paths['selfie_path'] = $this->r2->upload($selfie, 'recovery/selfie');
         }
 
-        return AccountRecoveryRequest::query()->create([
+        $req = AccountRecoveryRequest::query()->create([
             'user_id' => $user->id,
             'method' => $method,
             'old_phone' => (string) $user->phone,
@@ -214,9 +224,23 @@ class AccountService
             'evidence_verified' => $verified,
             'status' => 'pending',
         ]);
+
+        if ($verified && in_array($method, AccountRecoveryRequest::INSTANT_METHODS, true)) {
+            $this->applyRecovery($req, null, null);
+            $this->mailDecision($req->fresh(), true);
+        }
+
+        return $req->fresh();
     }
 
     public function approveRecovery(AccountRecoveryRequest $req, User $admin, ?string $note): void
+    {
+        $this->applyRecovery($req, $admin, $note);
+        $this->mailDecision($req->fresh(), true);
+    }
+
+    /** Moves the account to the new number and signs out every old session. */
+    private function applyRecovery(AccountRecoveryRequest $req, ?User $admin, ?string $note): void
     {
         DB::transaction(function () use ($req, $admin, $note) {
             $req->refresh();
@@ -228,11 +252,10 @@ class AccountService
             }
             $user = User::query()->findOrFail($req->user_id);
             $user->tokens()->delete();
-            \App\Data\Models\UserDeviceToken::query()->where("user_id", $user->id)->delete();
+            \App\Data\Models\UserDeviceToken::query()->where('user_id', $user->id)->delete();
             $user->forceFill(['phone' => $req->new_phone, 'phone_verified_at' => now()])->save();
-            $req->forceFill(['status' => 'approved', 'admin_note' => $note, 'reviewed_by' => $admin->id, 'reviewed_at' => now()])->save();
+            $req->forceFill(['status' => 'approved', 'admin_note' => $note, 'reviewed_by' => $admin?->id, 'reviewed_at' => now()])->save();
         });
-        $this->mailDecision($req->fresh(), true);
     }
 
     public function rejectRecovery(AccountRecoveryRequest $req, User $admin, string $note): void
@@ -265,9 +288,9 @@ class AccountService
     private function recoverableUser(string $oldPhone): User
     {
         $user = User::query()->where('phone', PhoneNumber::uae($oldPhone))
-            ->where('user_role_id', UserRole::DRIVER)->first();
+            ->where('user_role_id', '!=', UserRole::ADMIN)->first();
         if (! $user) {
-            throw ApiException::make('account_not_found', 'No driver account found for this number.', 404);
+            throw ApiException::make('account_not_found', 'No account found for this number.', 404);
         }
 
         return $user;
@@ -288,6 +311,21 @@ class AccountService
         if (! hash_equals(PhoneNumber::uae($phone), PhoneNumber::uae($this->firebase->verifiedPhone($token)))) {
             throw ApiException::make('otp_invalid', 'Phone verification failed. Request a new code.', 401);
         }
+    }
+
+    /** Password proof with a 5-tries / 15-minute lock per account. */
+    private function assertRecoveryPassword(User $user, ?string $password): void
+    {
+        $key = 'recovery:password:'.$user->id;
+        $tries = (int) Cache::get($key, 0);
+        if ($tries >= 5) {
+            throw ApiException::make('recovery_locked', 'Too many wrong attempts. Try again in 15 minutes.', 429);
+        }
+        if (! filled($user->password) || $password === null || ! Hash::check($password, $user->password)) {
+            Cache::put($key, $tries + 1, now()->addMinutes(15));
+            throw ApiException::make('recovery_password_invalid', 'The password is not correct.', 422);
+        }
+        Cache::forget($key);
     }
 
     private function assertEmailCode(User $user, ?string $code): void

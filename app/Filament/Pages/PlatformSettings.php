@@ -122,7 +122,10 @@ class PlatformSettings extends Page implements HasForms
                             ),
                     ])
                     ->columns(3),
+                // Hidden: drivers are now paid per order by distance (snapshotted on each
+                // order). The flat amount only backs very old orders without a snapshot.
                 Forms\Components\Section::make(__('admin.sections.driver_earnings'))
+                    ->hidden()
                     ->schema([
                         Forms\Components\TextInput::make('earnings_per_delivery')
                             ->label(__('admin.fields.earnings_per_delivery'))
@@ -255,7 +258,7 @@ class PlatformSettings extends Page implements HasForms
         ]);
 
         app(DriverEarningsSettingsService::class)->update([
-            'earnings_per_delivery' => $state['earnings_per_delivery'],
+            'earnings_per_delivery' => $state['earnings_per_delivery'] ?? null,
         ]);
 
         AppSetting::setValue('app.download_url', (string) ($state['app_download_url'] ?? ''));

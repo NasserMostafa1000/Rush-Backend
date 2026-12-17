@@ -150,4 +150,65 @@ class AccountDeletionRecoveryTest extends TestCase
         $this->assertSame('rejected', $req->fresh()->status);
         $this->assertSame('971501110007', $driver->fresh()->phone);
     }
+    public function test_customer_recovers_instantly_with_password_and_wrong_password_is_rejected(): void
+    {
+        Mail::fake();
+        $this->register('971501110020');
+        $user = User::query()->where('phone', '971501110020')->first();
+        $user->forceFill(['password' => bcrypt('secret-pass-1')])->save();
+
+        $this->postJson('/api/v1/auth/recovery/options', ['old_phone' => '0501110020'])
+            ->assertOk()
+            ->assertJsonPath('options.password', true)
+            ->assertJsonPath('options.identity', false);
+
+        $this->postJson('/api/v1/auth/recovery', [
+            'old_phone' => '0501110020', 'new_phone' => '0501110021',
+            'method' => 'password', 'password' => 'wrong',
+        ])->assertStatus(422);
+        $this->assertSame('971501110020', $user->fresh()->phone);
+
+        $this->postJson('/api/v1/auth/recovery', [
+            'old_phone' => '0501110020', 'new_phone' => '0501110021',
+            'method' => 'password', 'password' => 'secret-pass-1',
+        ])->assertCreated()->assertJsonPath('request.status', 'approved');
+
+        $this->assertSame('971501110021', $user->fresh()->phone);
+    }
+
+    public function test_customer_cannot_use_identity_recovery(): void
+    {
+        Storage::fake(config('filesystems.default'));
+        $this->register('971501110030');
+
+        $this->post('/api/v1/auth/recovery', [
+            'old_phone' => '0501110030', 'new_phone' => '0501110031', 'method' => 'identity',
+            'emirates_id' => '784199012345671',
+            'id_front' => UploadedFile::fake()->image('id.jpg'),
+            'selfie' => UploadedFile::fake()->image('selfie.jpg'),
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+    }
+
+    public function test_driver_email_code_moves_the_number_at_once(): void
+    {
+        Mail::fake();
+        $this->register('971501110040', 'driver');
+        $driver = User::query()->where('phone', '971501110040')->first();
+        $driver->forceFill(['email' => 'drv40@example.com'])->save();
+
+        $code = null;
+        Mail::shouldReceive('raw')->once()->andReturnUsing(function ($body) use (&$code) {
+            preg_match('/\b(\d{6})\b/', $body, $m);
+            $code = $m[1];
+        });
+        $this->postJson('/api/v1/auth/recovery/email-code', ['old_phone' => '0501110040'])->assertOk();
+        Mail::shouldReceive('raw')->andReturnNull();
+
+        $this->postJson('/api/v1/auth/recovery', [
+            'old_phone' => '0501110040', 'new_phone' => '0501110041',
+            'method' => 'email', 'email_code' => $code,
+        ])->assertCreated()->assertJsonPath('request.status', 'approved');
+
+        $this->assertSame('971501110041', $driver->fresh()->phone);
+    }
 }

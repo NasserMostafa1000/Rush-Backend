@@ -336,6 +336,7 @@ return [
     'recovery' => [
         'request' => 'Request',
         'method' => 'Verification method',
+        'method_password' => 'Password',
         'method_email' => 'Email',
         'method_emergency_phone' => 'Emergency phone',
         'method_identity' => 'ID and face photo',

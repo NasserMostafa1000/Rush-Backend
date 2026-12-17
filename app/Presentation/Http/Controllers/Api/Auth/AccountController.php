@@ -55,6 +55,7 @@ class AccountController extends Controller
             'new_phone' => ['required', 'string', 'max:32'],
             'new_phone_token' => ['nullable', 'string'],
             'method' => ['required', 'in:'.implode(',', AccountRecoveryRequest::METHODS)],
+            'password' => ['nullable', 'string', 'max:191'],
             'email_code' => ['nullable', 'string', 'max:10'],
             'emergency_token' => ['nullable', 'string'],
             'emirates_id' => ['nullable', 'string', 'max:32'],

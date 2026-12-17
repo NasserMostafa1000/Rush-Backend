@@ -8,7 +8,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** A driver who lost their phone number asks to move the account to a new one. */
 class AccountRecoveryRequest extends Model
 {
-    public const METHODS = ['email', 'emergency_phone', 'identity'];
+    public const METHODS = ['password', 'email', 'emergency_phone', 'identity'];
+
+    /** Methods proven on the spot: the number moves at once, no admin review. */
+    public const INSTANT_METHODS = ['password', 'email', 'emergency_phone'];
 
     protected $guarded = ['id'];
 

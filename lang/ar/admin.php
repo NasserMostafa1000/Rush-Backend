@@ -336,6 +336,7 @@ return [
     'recovery' => [
         'request' => 'بيانات الطلب',
         'method' => 'طريقة التحقق',
+        'method_password' => 'كلمة المرور',
         'method_email' => 'البريد الإلكتروني',
         'method_emergency_phone' => 'هاتف الطوارئ',
         'method_identity' => 'الهوية وصورة الوجه',
