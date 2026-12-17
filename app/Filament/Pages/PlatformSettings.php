@@ -53,6 +53,8 @@ class PlatformSettings extends Page implements HasForms
             'earnings_per_delivery' => $earnings['earnings_per_delivery'],
             'offer_timeout_minutes' => AppSetting::intValue('order.offer_timeout_minutes', 15),
             'offer_renotify_minutes' => AppSetting::intValue('order.offer_renotify_minutes', 5),
+            'low_rating_threshold' => \App\Business\Support\DriverRatingPriority::threshold(),
+            'low_rating_delay_minutes' => \App\Business\Support\DriverRatingPriority::delayMinutes(),
             'offer_expand_step_meters' => AppSetting::intValue('order.offer_expand_step_meters', 5000),
             'max_offer_radius_meters' => AppSetting::intValue('order.max_offer_radius_meters', 20000),
             'offer_expand_interval_seconds' => AppSetting::intValue('order.offer_expand_interval_seconds', 30),
@@ -160,6 +162,28 @@ class PlatformSettings extends Page implements HasForms
                                 'How often to re-notify nearby approved online drivers while waiting (legacy; radius expand also renotifies).',
                                 'كل كم دقيقة يُعاد إشعار السائقين القريبين (قديم؛ توسيع نصف القطر يعيد الإشعار أيضاً).'
                             ),
+                        Forms\Components\TextInput::make('low_rating_threshold')
+                            ->label(__('admin.fields.low_rating_threshold'))
+                            ->numeric()
+                            ->required()
+                            ->minValue(0)
+                            ->maxValue(5)
+                            ->step(0.1)
+                            ->validationAttribute(__('admin.fields.low_rating_threshold'))
+                            ->rushHelp(
+                                'Drivers whose average customer rating is below this get new orders last, even when they are close. 0 turns this off.',
+                                'السائقون الذين متوسط تقييمهم أقل من هذا الرقم يصلهم الطلب الجديد في الآخر حتى لو كانوا قريبين. 0 يوقف هذه الميزة.'
+                            ),
+                        Forms\Components\TextInput::make('low_rating_delay_minutes')
+                            ->label(__('admin.fields.low_rating_delay_minutes'))
+                            ->numeric()
+                            ->required()
+                            ->minValue(0)
+                            ->validationAttribute(__('admin.fields.low_rating_delay_minutes'))
+                            ->rushHelp(
+                                'Minutes to wait before low-rated drivers are told about a new order.',
+                                'عدد الدقائق قبل إرسال الطلب الجديد للسائقين ذوي التقييم المنخفض.'
+                            ),
                         Forms\Components\TextInput::make('offer_expand_step_meters')
                             ->label(__('admin.fields.offer_expand_step_meters'))
                             ->numeric()
@@ -264,6 +288,8 @@ class PlatformSettings extends Page implements HasForms
         AppSetting::setValue('app.download_url', (string) ($state['app_download_url'] ?? ''));
         AppSetting::setValue('order.offer_timeout_minutes', (string) (int) $state['offer_timeout_minutes']);
         AppSetting::setValue('order.offer_renotify_minutes', (string) (int) $state['offer_renotify_minutes']);
+        AppSetting::setValue(\App\Business\Support\DriverRatingPriority::THRESHOLD_KEY, (string) round((float) ($state['low_rating_threshold'] ?? 2), 1));
+        AppSetting::setValue(\App\Business\Support\DriverRatingPriority::DELAY_KEY, (string) (int) ($state['low_rating_delay_minutes'] ?? 2));
         AppSetting::setValue('order.offer_expand_step_meters', (string) (int) $state['offer_expand_step_meters']);
         AppSetting::setValue('order.max_offer_radius_meters', (string) (int) $state['max_offer_radius_meters']);
         AppSetting::setValue('order.offer_expand_interval_seconds', (string) (int) $state['offer_expand_interval_seconds']);

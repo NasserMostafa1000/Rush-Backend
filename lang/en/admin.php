@@ -367,4 +367,9 @@ return [
         'payouts' => 'Payout requests',
         'recoveries' => 'Account recovery requests',
     ],
+    'rating' => [
+        'none' => 'No ratings yet',
+        'count' => ':n ratings',
+        'low_hint' => 'Low rating: gets new orders :min min after the others.',
+    ],
 ];

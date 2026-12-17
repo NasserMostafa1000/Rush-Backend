@@ -213,4 +213,6 @@ return [
     'r2_personal_path' => 'مسار الصورة الشخصية في R2',
     'r2_license_path' => 'مسار الرخصة في R2',
     'no_image' => 'لا توجد صورة مرفوعة',
+    'low_rating_threshold' => 'تقييم منخفض أقل من (نجوم)',
+    'low_rating_delay_minutes' => 'تأخير السائقين ذوي التقييم المنخفض (دقائق)',
 ];

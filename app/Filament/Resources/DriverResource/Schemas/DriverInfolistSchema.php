@@ -18,6 +18,30 @@ final class DriverInfolistSchema
                 ])
                 ->columnSpanFull(),
 
+            Infolists\Components\TextEntry::make('customer_rating')
+                ->label(__('admin.fields.rating'))
+                ->state(function ($record): string {
+                    $s = \App\Business\Support\DriverRatingPriority::summary((int) $record->id);
+
+                    return $s['avg'] === null
+                        ? __('admin.rating.none')
+                        : '★ '.number_format($s['avg'], 1).' · '.__('admin.rating.count', ['n' => $s['count']]);
+                })
+                ->badge()
+                ->color(function ($record): string {
+                    $avg = \App\Business\Support\DriverRatingPriority::summary((int) $record->id)['avg'];
+
+                    return match (true) {
+                        $avg === null => 'gray',
+                        $avg < \App\Business\Support\DriverRatingPriority::threshold() => 'danger',
+                        $avg < 4 => 'warning',
+                        default => 'success',
+                    };
+                })
+                ->helperText(fn ($record): ?string => \App\Business\Support\DriverRatingPriority::isLowRated((int) $record->id)
+                    ? __('admin.rating.low_hint', ['min' => \App\Business\Support\DriverRatingPriority::delayMinutes()])
+                    : null),
+
             Infolists\Components\Section::make(__('admin.driver_changes.section'))
                 ->icon('heroicon-o-arrow-path')
                 ->visible(fn ($record): bool => ! empty($record?->driverProfile?->pending_changes))

@@ -55,6 +55,16 @@ class DriverResource extends Resource
     {
         return parent::getEloquentQuery()
             ->where('user_role_id', UserRole::DRIVER)
+            ->addSelect([
+                'rating_avg' => \App\Data\Models\Order::query()
+                    ->selectRaw('ROUND(AVG(rating), 1)')
+                    ->whereColumn('orders.driver_id', 'users.id')
+                    ->whereNotNull('rating'),
+                'rating_count' => \App\Data\Models\Order::query()
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('orders.driver_id', 'users.id')
+                    ->whereNotNull('rating'),
+            ])
             ->with([
                 'role',
                 'osProvider',

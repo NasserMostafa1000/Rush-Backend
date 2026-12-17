@@ -131,6 +131,14 @@ class DriverOrderService
             $query->whereNotIn('id', $declinedIds);
         }
 
+        // Low-rated drivers see a new order only after the admin delay.
+        if (\App\Business\Support\DriverRatingPriority::isLowRated((int) $driver->id)) {
+            $delay = \App\Business\Support\DriverRatingPriority::delayMinutes();
+            if ($delay > 0) {
+                $query->whereRaw('COALESCE(ordered_at, created_at) <= ?', [now('UTC')->subMinutes($delay)]);
+            }
+        }
+
         // A driver already holding Standard orders only sees Standard offers.
         if (! $free) {
             $query->whereDoesntHave('details', fn ($q) => $q->where('delivery_speed_id', \App\Data\Models\DeliverySpeed::RUSH));

@@ -12,6 +12,7 @@ use App\Data\Models\OrderDriverDecline;
 use App\Data\Models\User;
 use App\Data\Models\UserRole;
 use App\Events\DriverOrderOfferClosed;
+use App\Business\Support\DriverRatingPriority;
 use App\Events\DriverOrderOfferCreated;
 use App\Jobs\DismissOfferPushJob;
 use App\Jobs\SendAdminBroadcastNotificationJob;
@@ -92,7 +93,7 @@ trait BroadcastsNotifications
      * - not carrying another order, and did not decline this one
      * - current vehicle matches order transportation
      */
-    public function notifyApprovedDriversNewOrder(Order $order, ?int $radiusMeters = null): int
+    public function notifyApprovedDriversNewOrder(Order $order, ?int $radiusMeters = null, bool $onlyLowRated = false): int
     {
         $order->loadMissing(['details.transportation', 'service']);
         if ($order->details->isEmpty()) {
@@ -153,6 +154,15 @@ trait BroadcastsNotifications
             })
             ->tap(fn ($q) => DriverQueue::eligibleDrivers($q, $order))
             ->whereNotIn('id', OrderDriverDecline::query()->where('order_id', $order->id)->select('user_id'))
+            ->tap(function ($q) use ($order, $onlyLowRated) {
+                // Low-rated drivers hear about the order only after the admin delay.
+                $low = DriverRatingPriority::lowRatedIds();
+                if ($onlyLowRated) {
+                    $q->whereIn('id', $low === [] ? [0] : $low);
+                } elseif ($low !== [] && DriverRatingPriority::isHeldBack($order)) {
+                    $q->whereNotIn('id', $low);
+                }
+            })
             ->whereHas('driverVehicles', function ($q) use ($transportationIds) {
                 $q->where('is_current', true)
                     ->whereIn('service_transportation_id', $transportationIds);

@@ -79,6 +79,12 @@ class ProcessAwaitingDriverOffers extends Command
                 TripRules::DEFAULT_OFFER_RADIUS_M,
                 (int) ($order->offer_search_radius_m ?: TripRules::DEFAULT_OFFER_RADIUS_M)
             );
+
+            // The low-rating wait is over: tell those drivers once, right away.
+            if (\App\Business\Support\DriverRatingPriority::releaseDue($order)) {
+                $notifications->notifyApprovedDriversNewOrder($order, $radius, onlyLowRated: true);
+                $renotified++;
+            }
             $lastExpand = $order->offer_radius_expanded_at ?? $startsAt;
             $shouldExpand = $lastExpand->copy()->addSeconds($expandInterval)->lte($now);
 

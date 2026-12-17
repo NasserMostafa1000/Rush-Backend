@@ -39,6 +39,19 @@ final class DriverTableSchema
                         ? __('admin.driver_status.'.$state)
                         : '—')
                     ->color(fn (?string $state): string => DriverAdminPresenter::statusBadgeColor($state)),
+                Tables\Columns\TextColumn::make('rating_avg')
+                    ->label(__('admin.fields.rating'))
+                    ->state(fn (User $record): string => $record->rating_avg !== null
+                        ? '★ '.number_format((float) $record->rating_avg, 1).' ('.(int) $record->rating_count.')'
+                        : '—')
+                    ->badge()
+                    ->color(fn (User $record): string => match (true) {
+                        $record->rating_avg === null => 'gray',
+                        (float) $record->rating_avg < \App\Business\Support\DriverRatingPriority::threshold() => 'danger',
+                        (float) $record->rating_avg < 4 => 'warning',
+                        default => 'success',
+                    })
+                    ->sortable(query: fn ($query, string $direction) => $query->orderBy('rating_avg', $direction)),
                 Tables\Columns\TextColumn::make('ai_decision')
                     ->label('AI')
                     ->visible(fn (): bool => (bool) config('rush.admin_ai_enabled'))

@@ -213,4 +213,6 @@ return [
     'r2_personal_path' => 'R2 personal photo path',
     'r2_license_path' => 'R2 license path',
     'no_image' => 'No image uploaded',
+    'low_rating_threshold' => 'Low rating below (stars)',
+    'low_rating_delay_minutes' => 'Delay for low-rated drivers (minutes)',
 ];
