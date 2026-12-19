@@ -69,7 +69,7 @@ trait ClosesOrders
         if ($queuedDriver) {
             $this->notifications->push($queuedDriver, [
                 'title_en' => 'Order removed from your queue',
-                'title_ar' => 'تم حذف طلب من طابورك',
+                'title_ar' => 'تم حذف طلب من قائمة انتظارك',
                 'body_en' => "The customer cancelled order {$order->id} before you started it.",
                 'body_ar' => "ألغى العميل الطلب {$order->id} قبل أن تبدأ فيه.",
                 'data' => ['type' => 'order_cancelled', 'order_id' => $order->id],

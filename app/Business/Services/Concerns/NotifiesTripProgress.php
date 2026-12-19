@@ -22,9 +22,9 @@ trait NotifiesTripProgress
         if ($queue !== null) {
             $this->notifyCustomer($order, 'driver_assigned', [
                 'title_en' => 'Driver assigned — you are in the queue',
-                'title_ar' => 'تم تعيين سائق — طلبك في الطابور',
+                'title_ar' => 'تم تعيين سائق — طلبك في قائمة الانتظار',
                 'body_en' => "Your order is #{$queue['position']} in the driver's queue. He heads to your pickup in about {$queue['starts_in_minutes']} min.",
-                'body_ar' => "طلبك رقم {$queue['position']} في طابور السائق، وهيتحرك لمكان الاستلام بعد حوالي {$queue['starts_in_minutes']} دقيقة.",
+                'body_ar' => "طلبك رقم {$queue['position']} في قائمة انتظار السائق، وسيتوجّه إلى موقع الاستلام بعد {$queue['starts_in_minutes']} دقيقة تقريباً.",
             ], ['driver_id' => $order->driver?->public_id, 'driver_name' => $name, 'queue_position' => (string) $queue['position']]);
 
             return;
@@ -49,7 +49,7 @@ trait NotifiesTripProgress
             'title_en' => 'Driver on the way to pickup',
             'title_ar' => 'السائق في الطريق إلى مكان الاستلام',
             'body_en' => "Your turn! The driver is now heading to the pickup of order {$next->id}.",
-            'body_ar' => "جه دورك! السائق متجه دلوقتي لمكان استلام الطلب {$next->id}.",
+            'body_ar' => "حان دورك! السائق متجه الآن إلى موقع استلام الطلب {$next->id}.",
         ], ['driver_id' => $next->driver?->public_id]);
     }
 

@@ -166,6 +166,8 @@ return [
     'app_commission_aed' => 'عمولة التطبيق (درهم)',
     'min_order_fee' => 'أقل سعر للطلب (درهم)',
     'rush_fee_aed' => 'رسوم Rush In Minutes (درهم)',
+    'return_per_km_car' => 'سعر كيلومتر الإرجاع — سيارة (درهم)',
+    'return_per_km_motorcycle' => 'سعر كيلومتر الإرجاع — دراجة نارية (درهم)',
     'legal_audience' => 'جمهور التطبيق',
     'legal_doc' => 'المستند',
     'legal_terms' => 'الشروط والأحكام',

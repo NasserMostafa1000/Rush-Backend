@@ -17,6 +17,7 @@ trait ManagesDriverVerification
     public function submitForReview(User $user): array
     {
         $profile = $this->ensureProfile($user);
+        $wasRejected = $profile->verification_status === DriverProfile::STATUS_REJECTED;
         $missing = $this->missingRequirements($user, $profile);
         if ($missing !== []) {
             throw ApiException::make(
@@ -37,6 +38,7 @@ trait ManagesDriverVerification
 
         $this->cache->invalidateDriverProfile((int) $user->id);
         $this->notifySubmittedForReview($user);
+        $this->notifyAdminsDriverSubmitted($user, $wasRejected);
 
         return ['driver' => $this->present($user->fresh())];
     }
@@ -130,14 +132,49 @@ trait ManagesDriverVerification
         }
     }
 
+    /** Tell every admin that a driver is waiting for review (again, after a rejection). */
+    private function notifyAdminsDriverSubmitted(User $driver, bool $resubmitted): void
+    {
+        $name = trim((string) ($driver->name ?? '')) ?: (string) $driver->phone;
+        $payload = $resubmitted
+            ? [
+                'title_en' => 'Driver resubmitted documents',
+                'title_ar' => 'سائق أعاد إرسال بياناته',
+                'body_en' => "{$name} updated the data after the rejection and sent it for review.",
+                'body_ar' => "قام {$name} بتحديث بياناته بعد الرفض وأرسلها للمراجعة.",
+            ]
+            : [
+                'title_en' => 'New driver waiting for review',
+                'title_ar' => 'سائق جديد بانتظار المراجعة',
+                'body_en' => "{$name} completed the registration and is waiting for review.",
+                'body_ar' => "أكمل {$name} التسجيل وهو بانتظار المراجعة.",
+            ];
+        $payload['route'] = '/admin/drivers';
+        $payload['data'] = [
+            'type' => $resubmitted ? 'driver_resubmitted' : 'driver_submitted',
+            'category' => 'Drivers',
+            'driver_id' => $driver->public_id,
+        ];
+
+        User::query()
+            ->where('user_role_id', \App\Data\Models\UserRole::ADMIN)
+            ->each(function (User $admin) use ($payload): void {
+                try {
+                    $this->notifications->push($admin, $payload);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            });
+    }
+
     private function notifyApproved(User $driver): void
     {
         try {
             $this->notifications->push($driver, [
                 'title_en' => "You're verified",
-                'title_ar' => 'حسابك اتوافق عليه',
+                'title_ar' => 'تم اعتماد حسابك',
                 'body_en' => "Your documents are approved. You're ready to go online.",
-                'body_ar' => 'مستنداتك اتوافقت. تقدر تروح أونلاين.',
+                'body_ar' => 'تم اعتماد مستنداتك. يمكنك الآن الاتصال واستقبال الطلبات.',
                 'route' => '/home',
                 'data' => [
                     'type' => 'driver_approved',

@@ -175,10 +175,10 @@ class DriverService
             $updates['verification_status'] = DriverProfile::STATUS_UNDER_REVIEW;
             $updates['verified_at'] = null;
             $updates['submitted_at'] = now();
-        } elseif ($profile->verification_status === DriverProfile::STATUS_REJECTED && $updates !== []) {
-            $updates['verification_status'] = DriverProfile::STATUS_INCOMPLETE;
-            $updates['verified_at'] = null;
         }
+        // A rejected driver keeps the rejected status while fixing the data,
+        // so the app keeps showing the "Send for review" action and the
+        // resubmission reaches the admin (see submitForReview).
 
         if ($updates !== []) {
             $profile->forceFill($updates)->save();

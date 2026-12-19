@@ -115,7 +115,7 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
             throw ApiException::make(
                 'phone_required',
                 app()->getLocale() === 'ar'
-                    ? 'اكتب رقم موبايلك ثم كمّل بجوجل.'
+                    ? 'أدخل رقم هاتفك ثم تابع باستخدام جوجل.'
                     : 'Enter your mobile number, then continue with Google.',
                 422,
             );
@@ -215,7 +215,7 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
             throw ApiException::make(
                 'phone_mismatch',
                 app()->getLocale() === 'ar'
-                    ? 'رقم الموبايل لا يطابق الحساب.'
+                    ? 'رقم الهاتف لا يطابق الحساب.'
                     : 'This mobile number does not match the account.',
                 409,
             );

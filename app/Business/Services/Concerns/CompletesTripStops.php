@@ -156,7 +156,7 @@ trait CompletesTripStops
                 (float) $pickup->pickup_latitude,
                 (float) $pickup->pickup_longitude,
             ) / 1000.0;
-            $perKm = TripRules::perKmRateFor($order);
+            $perKm = TripRules::returnPerKmRateFor($order);
             $distanceFee = TripRules::returnDistanceFee($returnKm, $perKm);
             $commission = TripRules::appCommission();
             $totalFee = round($distanceFee + $commission, 2);

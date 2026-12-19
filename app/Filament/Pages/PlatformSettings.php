@@ -63,6 +63,8 @@ class PlatformSettings extends Page implements HasForms
             'app_commission_aed' => AppSetting::getValue('order.app_commission_aed') ?? '5',
             'min_order_fee' => AppSetting::getValue('order.min_order_fee') ?? '0',
             'rush_fee_aed' => AppSetting::getValue('order.rush_fee_aed') ?? '0',
+            'return_per_km_car' => AppSetting::getValue('order.return_per_km_car'),
+            'return_per_km_motorcycle' => AppSetting::getValue('order.return_per_km_motorcycle'),
         ]);
     }
 
@@ -264,6 +266,24 @@ class PlatformSettings extends Page implements HasForms
                                 'Flat AED added to Rush In Minutes orders. It goes to the app and is deducted from the driver earnings, like the commission. 0 turns it off.',
                                 'مبلغ ثابت بالدرهم يُضاف لطلبات Rush In Minutes. يذهب للتطبيق ويُخصم من أرباح السائق مثل العمولة. 0 يلغيه.'
                             ),
+                        Forms\Components\TextInput::make('return_per_km_car')
+                            ->label(__('admin.fields.return_per_km_car'))
+                            ->numeric()
+                            ->minValue(0)
+                            ->validationAttribute(__('admin.fields.return_per_km_car'))
+                            ->rushHelp(
+                                'AED per km charged when a car driver returns a package after the dropoff wait. Leave empty to use the normal car price.',
+                                'سعر الكيلومتر بالدرهم عند إرجاع السيارة للطرد بعد انتهاء الانتظار. اتركه فارغاً لاستخدام سعر الذهاب.'
+                            ),
+                        Forms\Components\TextInput::make('return_per_km_motorcycle')
+                            ->label(__('admin.fields.return_per_km_motorcycle'))
+                            ->numeric()
+                            ->minValue(0)
+                            ->validationAttribute(__('admin.fields.return_per_km_motorcycle'))
+                            ->rushHelp(
+                                'AED per km charged when a motorcycle driver returns a package after the dropoff wait. Leave empty to use the normal price.',
+                                'سعر الكيلومتر بالدرهم عند إرجاع الدراجة للطرد بعد انتهاء الانتظار. اتركه فارغاً لاستخدام سعر الذهاب.'
+                            ),
                     ])
                     ->columns(2),
             ])
@@ -298,6 +318,10 @@ class PlatformSettings extends Page implements HasForms
         AppSetting::setValue('order.app_commission_aed', (string) round((float) $state['app_commission_aed'], 2));
         AppSetting::setValue('order.min_order_fee', (string) round((float) $state['min_order_fee'], 2));
         AppSetting::setValue('order.rush_fee_aed', (string) round((float) $state['rush_fee_aed'], 2));
+        foreach (['car', 'motorcycle'] as $vehicle) {
+            $value = $state['return_per_km_'.$vehicle] ?? null;
+            AppSetting::setValue('order.return_per_km_'.$vehicle, $value === null || $value === '' ? '' : (string) round((float) $value, 2));
+        }
         // The apps read both fees from the services catalog.
         app(\App\Business\Cache\SmartCache::class)->forget(\App\Business\Cache\SmartCache::CATALOG_SERVICES);
 

@@ -166,6 +166,8 @@ return [
     'app_commission_aed' => 'App commission (AED)',
     'min_order_fee' => 'Minimum order fee (AED)',
     'rush_fee_aed' => 'Rush In Minutes fee (AED)',
+    'return_per_km_car' => 'Return price per km — car (AED)',
+    'return_per_km_motorcycle' => 'Return price per km — motorcycle (AED)',
     'legal_audience' => 'App audience',
     'legal_doc' => 'Document',
     'legal_terms' => 'Terms of service',

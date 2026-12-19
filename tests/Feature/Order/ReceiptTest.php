@@ -41,7 +41,7 @@ class ReceiptTest extends TestCase
         $html = $this->get($url)->assertOk()->getContent();
         $this->assertStringContainsString('dir="rtl"', $html);
         $this->assertStringContainsString('المستلم', $html);
-        $this->assertStringContainsString('يُدفع كاش عند التسليم', $html);
+        $this->assertStringContainsString('يُدفع نقداً عند التسليم', $html);
         $this->assertStringContainsString($id, $html);
     }
 

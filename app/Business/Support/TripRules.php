@@ -110,6 +110,22 @@ final class TripRules
         return (float) ($service->standard_price ?? 0);
     }
 
+    /**
+     * Per-km rate for the return trip after a failed delivery. Set by the admin
+     * per vehicle in Platform settings; blank falls back to the outbound rate.
+     */
+    public static function returnPerKmRateFor(Order $order): float
+    {
+        $order->loadMissing(['details.transportation']);
+        $code = $order->details->first()?->transportation?->code === 'car' ? 'car' : 'motorcycle';
+        $raw = AppSetting::getValue('order.return_per_km_'.$code);
+        if ($raw === null || $raw === '') {
+            return self::perKmRateFor($order);
+        }
+
+        return max(0.0, round((float) $raw, 2));
+    }
+
     public static function billableKm(float $km): float
     {
         return max(self::MIN_BILLABLE_KM, round($km, 2));
