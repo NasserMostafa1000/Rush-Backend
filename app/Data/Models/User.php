@@ -176,31 +176,6 @@ class User extends Authenticatable implements FilamentUser
         return (int) $this->user_role_id === UserRole::ADMIN;
     }
 
-    /**
-     * A deleted account keeps its number and email for good: they can never
-     * sign in or open a new account again (keeps statistics honest).
-     */
-    public static function assertIdentityNotDeleted(?string $phone, ?string $email = null): void
-    {
-        $deleted = static::onlyTrashed()->where(function ($q) use ($phone, $email) {
-            if ($phone) {
-                $q->orWhere('deleted_identity->phone', $phone);
-            }
-            if ($email) {
-                $q->orWhere('deleted_identity->email', $email);
-            }
-        });
-        if (($phone || $email) && $deleted->exists()) {
-            throw \App\Business\Exceptions\ApiException::make(
-                'account_deleted',
-                app()->getLocale() === 'ar'
-                    ? 'هذا الرقم أو البريد يخص حسابًا محذوفًا ولا يمكن استخدامه مرة أخرى.'
-                    : 'This number or email belongs to a deleted account and cannot be used again.',
-                403,
-            );
-        }
-    }
-
     public function canAccessPanel(Panel $panel): bool
     {
         return $this->isAdmin();

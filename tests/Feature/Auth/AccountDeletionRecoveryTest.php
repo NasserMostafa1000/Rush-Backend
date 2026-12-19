@@ -28,34 +28,64 @@ class AccountDeletionRecoveryTest extends TestCase
         ])->assertCreated()->json();
     }
 
-    public function test_delete_is_soft_and_the_number_can_never_be_used_again(): void
+    public function test_deleted_number_can_sign_up_again(): void
     {
         $reg = $this->register('971501110001');
         $token = $reg['token'];
+        $old = User::query()->where('phone', '971501110001')->firstOrFail();
+        \App\Data\Models\SavedAddress::query()->create([
+            'user_id' => $old->id, 'label' => 'home', 'address' => 'Villa 1', 'latitude' => 25.1, 'longitude' => 55.2,
+        ]);
 
         $this->withToken($token)->getJson('/api/v1/auth/account/deletion-summary')
             ->assertOk()->assertJsonPath('summary.can_delete', true);
-
         $this->withToken($token)->postJson('/api/v1/auth/account/delete', ['confirm' => true, 'reason' => 'test'])
             ->assertOk();
 
-        $user = User::withTrashed()->where('deleted_identity->phone', '971501110001')->first();
-        $this->assertNotNull($user, 'row kept (soft delete)');
-        $this->assertNotNull($user->deleted_at);
-        $this->assertNull($user->phone);
-        $this->assertSame(0, $user->tokens()->count());
+        $gone = User::withTrashed()->findOrFail($old->id);
+        $this->assertNotNull($gone->deleted_at);
+        $this->assertNull($gone->phone);
+        $this->assertNull($gone->email);
+        $this->assertSame(0, $gone->tokens()->count());
 
-        // Old token is dead, login does not return the deleted account.
+        // Old token is dead; the number is unknown now.
         $this->app['auth']->forgetGuards();
         $this->withToken($token)->getJson('/api/v1/auth/me')->assertUnauthorized();
         $this->postJson('/api/v1/auth/login', ['login_provider_name' => 'phone', 'phone' => '971501110001'])
-            ->assertStatus(403)->assertJsonPath('code', 'account_deleted');
+            ->assertStatus(404)->assertJsonPath('code', 'account_not_found');
 
-        // The number can never open a new account.
+        // The same number opens a new, empty account.
         $this->postJson('/api/v1/auth/register', [
             'login_provider_name' => 'phone', 'phone' => '971501110001', 'name' => 'Again', 'user_type' => 'personal',
-        ])->assertStatus(403);
-        $this->assertSame(1, User::withTrashed()->where('deleted_identity->phone', '971501110001')->count());
+        ])->assertCreated()->assertJsonPath('user.name', 'Again');
+        $new = User::query()->where('phone', '971501110001')->firstOrFail();
+        $this->assertNotSame($old->id, $new->id);
+        $this->assertSame(0, (int) $new->loyalty_points);
+        $this->assertSame(0, \App\Data\Models\SavedAddress::query()->where('user_id', $new->id)->count());
+    }
+
+    public function test_deleted_driver_can_register_again(): void
+    {
+        Storage::fake('r2');
+        $reg = $this->register('971501110077', 'driver');
+        $token = $reg['token'];
+        $this->withToken($token)->post('/api/v1/driver/documents', [
+            'national_id_front' => UploadedFile::fake()->create('a.jpg', 40, 'image/jpeg'),
+            'personal_photo' => UploadedFile::fake()->create('c.jpg', 40, 'image/jpeg'),
+        ], ['Accept' => 'application/json'])->assertOk();
+        $this->withToken($token)->post('/api/v1/driver/vehicle', [
+            'transportation' => 'motorcycle', 'model' => 'Boxer', 'plate_number' => 'D-77',
+            'vehicle_image' => UploadedFile::fake()->create('v.jpg', 40, 'image/jpeg'),
+        ], ['Accept' => 'application/json'])->assertOk();
+        $old = User::query()->where('phone', '971501110077')->firstOrFail();
+
+        $this->withToken($token)->postJson('/api/v1/auth/account/delete', ['confirm' => true])->assertOk();
+
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/v1/auth/register', [
+            'login_provider_name' => 'phone', 'phone' => '971501110077', 'name' => 'New Captain', 'user_type' => 'driver',
+        ])->assertCreated()
+            ->assertJsonPath('user.driver.verification_status', 'incomplete');
     }
 
     public function test_account_with_password_needs_it_to_delete(): void
