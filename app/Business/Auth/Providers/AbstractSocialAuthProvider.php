@@ -293,6 +293,8 @@ abstract class AbstractSocialAuthProvider implements AuthProviderInterface
             }
         }
 
+        User::releaseDeletedIdentity($phone, $identity['email'] ?: null, $column, $identity['provider_user_id']);
+
         return User::query()->create([
             'public_id' => (string) Str::ulid(),
             'invite_code' => InviteCode::generate(),

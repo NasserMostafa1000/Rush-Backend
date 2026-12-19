@@ -44,6 +44,23 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /** Orders this driver is carrying right now; having one makes them unavailable. */
+    /**
+     * A deleted account keeps its row, but its phone / email / social id
+     * are unique columns. Free them so the same person can sign up again.
+     */
+    public static function releaseDeletedIdentity(?string $phone, ?string $email = null, ?string $column = null, ?string $providerId = null): void
+    {
+        if ($phone) {
+            static::onlyTrashed()->where('phone', $phone)->update(['phone' => null]);
+        }
+        if ($email) {
+            static::onlyTrashed()->whereRaw('LOWER(email) = ?', [strtolower($email)])->update(['email' => null]);
+        }
+        if ($column && $providerId && in_array($column, ['google_id', 'apple_id'], true)) {
+            static::onlyTrashed()->where($column, $providerId)->update([$column => null]);
+        }
+    }
+
     public function activeDriverOrders(): HasMany
     {
         return $this->hasMany(Order::class, 'driver_id')

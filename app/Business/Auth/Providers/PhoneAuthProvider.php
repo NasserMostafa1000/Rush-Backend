@@ -36,6 +36,8 @@ class PhoneAuthProvider implements AuthProviderInterface
             throw ApiException::make('account_exists', 'An account already exists for this phone. Use login instead.', 409);
         }
 
+        User::releaseDeletedIdentity($phone);
+
         return User::query()->create([
             'public_id' => (string) Str::ulid(),
             'invite_code' => InviteCode::generate(),
